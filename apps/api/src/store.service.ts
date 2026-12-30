@@ -5,6 +5,7 @@ import {
   AuditLogEntry,
   computeAvailableBalance,
   Department,
+  DeploymentMode,
   EligibilityCheckResult,
   Employee,
   evaluateLeaveEligibility,
@@ -17,6 +18,7 @@ import {
   LeavePolicy,
   NotificationItem,
   Organization,
+  PolicyTranslationRecord,
   PublicHoliday,
   ReportsSummary,
   ReturnExceptionType,
@@ -29,9 +31,12 @@ import {
   SEED_ORGANIZATIONS,
   SEED_POLICIES,
   SEED_WORKFLOWS,
+  TenantOverview,
+  TranslationReviewStatus,
   UserRole,
   WorkflowMode,
   WorkflowStepDefinition,
+  WorkforceForecast,
 } from '@leaveflow/shared';
 import { LetterGeneratorService } from './letter-generator.service';
 import { PrivateStorageService } from './storage.service';
@@ -56,6 +61,7 @@ export class LeaveFlowStoreService {
   private readonly applications: LeaveApplication[] = structuredClone(SEED_APPLICATIONS);
   private readonly notifications: NotificationItem[] = structuredClone(SEED_NOTIFICATIONS);
   private readonly auditLogs: AuditLogEntry[] = structuredClone(SEED_AUDIT_LOGS);
+  private readonly policyTranslations: Map<string, PolicyTranslationRecord[]> = new Map();
   private appSequence = 59;
 
   constructor(
@@ -64,6 +70,13 @@ export class LeaveFlowStoreService {
     private readonly queue: JobQueueService = new JobQueueService(),
   ) {
     this.regenerateAllLetterHtml();
+    // Initialize baseline human-review status for translated organizational policies
+    this.policyTranslations.set('org-savannah-tech:ANNUAL', [
+      { locale: 'en', title: 'Annual Leave', summary: '21 working days statutory rest leave.', status: 'AUTHORITATIVE', reviewedBy: 'Grace Wanjiku', reviewedAt: '2026-01-20T09:00:00.000Z' },
+      { locale: 'sw', title: 'Likizo ya Mwaka', summary: 'Siku 21 za kazi za mapumziko ya kisheria.', status: 'REVIEWED', reviewedBy: 'Grace Wanjiku', reviewedAt: '2026-02-04T11:30:00.000Z' },
+      { locale: 'fr', title: 'Congé annuel', summary: '21 jours ouvrés de repos légal.', status: 'DRAFT' },
+      { locale: 'ar', title: 'إجازة سنوية', summary: '21 يوم عمل إجازة راحة قانونية.', status: 'DRAFT' },
+    ]);
   }
 
   private regenerateAllLetterHtml(orgId?: string) {
@@ -1078,10 +1091,25 @@ export class LeaveFlowStoreService {
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
-  getReportsSummary(actor: RequestActor): ReportsSummary {
-    const employees = this.getEmployees(actor.organizationId);
-    const departments = this.getDepartments(actor.organizationId);
-    const apps = this.applications.filter((a) => a.organizationId === actor.organizationId);
+  getReportsSummary(
+    actor: RequestActor,
+    filters?: { departmentId?: string; startDate?: string; endDate?: string },
+  ): ReportsSummary {
+    const allEmployees = this.getEmployees(actor.organizationId);
+    const employees = filters?.departmentId
+      ? allEmployees.filter((e) => e.departmentId === filters.departmentId)
+      : allEmployees;
+    const empFilterIds = new Set(employees.map((e) => e.id));
+    const departments = filters?.departmentId
+      ? this.getDepartments(actor.organizationId).filter((d) => d.id === filters.departmentId)
+      : this.getDepartments(actor.organizationId);
+    const apps = this.applications.filter((a) => {
+      if (a.organizationId !== actor.organizationId) return false;
+      if (filters?.departmentId && !empFilterIds.has(a.employeeId)) return false;
+      if (filters?.startDate && a.endDate < filters.startDate) return false;
+      if (filters?.endDate && a.startDate > filters.endDate) return false;
+      return true;
+    });
     const policies = this.getPolicies(actor.organizationId);
 
     const today = '2026-12-30';
@@ -1157,6 +1185,244 @@ export class LeaveFlowStoreService {
         { month: 'Dec', submitted: apps.filter((a) => a.submittedAt.startsWith('2026-12')).length, approved: 2, rejected: 0 },
       ],
     };
+  }
+
+  getWorkforceForecast(actor: RequestActor): WorkforceForecast {
+    const departments = this.getDepartments(actor.organizationId);
+    const employees = this.getEmployees(actor.organizationId);
+    const orgApps = this.applications.filter((a) => a.organizationId === actor.organizationId);
+    const org = this.getOrganization(actor.organizationId)!;
+
+    const upcomingApps = orgApps.filter((a) =>
+      ['APPROVED', 'IN_REVIEW', 'SUBMITTED', 'INFO_REQUESTED'].includes(a.status),
+    );
+
+    const peakOverlapAlerts = departments.map((dept) => {
+      const deptEmps = employees.filter((e) => e.departmentId === dept.id);
+      const deptIds = new Set(deptEmps.map((e) => e.id));
+      const deptUpcoming = upcomingApps.filter((a) => deptIds.has(a.employeeId));
+      const headcount = Math.max(1, deptEmps.length);
+      const uniqueAbsent = new Set(deptUpcoming.map((a) => a.employeeId)).size;
+      const pct = Math.round((uniqueAbsent / headcount) * 100);
+      const recommendation =
+        pct >= org.maxConcurrentDepartmentAbsencePct
+          ? 'Stagger upcoming approvals or assign cross-department backup coverage.'
+          : pct >= 20
+            ? 'Monitor overlapping Sprint/operations handovers closely.'
+            : 'Capacity healthy; routine approval flow recommended.';
+      return {
+        departmentId: dept.id,
+        departmentName: dept.name,
+        headcount: deptEmps.length,
+        upcomingAbsentCount: uniqueAbsent,
+        projectedAbsencePct: pct,
+        recommendation,
+      };
+    });
+
+    // Approval SLA bottlenecks
+    const pendingByApprover = new Map<string, { name: string; count: number; oldestHours: number }>();
+    const nowMs = Date.now();
+    for (const app of orgApps) {
+      for (const step of app.approvalSteps) {
+        if (step.status === 'PENDING' || step.status === 'INFO_REQUESTED') {
+          const ageHours = Math.max(1, Math.round((nowMs - new Date(app.submittedAt).getTime()) / 3_600_000));
+          const cur = pendingByApprover.get(step.assignedApproverId) ?? {
+            name: step.assignedApproverName,
+            count: 0,
+            oldestHours: 0,
+          };
+          pendingByApprover.set(step.assignedApproverId, {
+            name: step.assignedApproverName,
+            count: cur.count + 1,
+            oldestHours: Math.max(cur.oldestHours, ageHours),
+          });
+        }
+      }
+    }
+
+    const approvalBottlenecks = Array.from(pendingByApprover.values())
+      .map((v) => ({ approverName: v.name, pendingCount: v.count, oldestPendingHours: v.oldestHours }))
+      .sort((a, b) => b.pendingCount - a.pendingCount);
+
+    const maxPct = Math.max(0, ...peakOverlapAlerts.map((a) => a.projectedAbsencePct));
+    const riskLevel = maxPct >= 40 ? 'HIGH' : maxPct >= 25 ? 'MODERATE' : 'LOW';
+
+    return {
+      generatedAt: new Date().toISOString(),
+      riskLevel,
+      peakOverlapAlerts,
+      approvalBottlenecks,
+      seasonalOutlook: [
+        { month: 'Jan 2027', projectedDemandLevel: 'MEDIUM', drivers: 'Post-holiday annual leave carryover & family travel.' },
+        { month: 'Apr 2027', projectedDemandLevel: 'HIGH', drivers: 'Easter school holidays (Good Friday / Easter Monday cluster).' },
+        { month: 'Aug 2027', projectedDemandLevel: 'MEDIUM', drivers: 'Mid-year family breaks & professional exam season.' },
+        { month: 'Dec 2027', projectedDemandLevel: 'HIGH', drivers: 'Jamhuri Day, Christmas & Boxing Day peak demand.' },
+      ],
+      summary: `Staffing risk is currently ${riskLevel}. Peak projected department absence is ${maxPct}% (threshold: ${org.maxConcurrentDepartmentAbsencePct}%), with ${approvalBottlenecks.reduce((s, b) => s + b.pendingCount, 0)} pending approval step(s) queued.`,
+    };
+  }
+
+  getPolicyTranslations(orgId: string, categoryCode: LeaveCategoryCode = 'ANNUAL'): PolicyTranslationRecord[] {
+    return this.policyTranslations.get(`${orgId}:${categoryCode}`) ?? [];
+  }
+
+  updatePolicyTranslationStatus(
+    actor: RequestActor,
+    categoryCode: LeaveCategoryCode,
+    locale: string,
+    status: TranslationReviewStatus,
+  ): PolicyTranslationRecord[] {
+    if (!hasPermission(actor.role, 'policies:manage')) {
+      throw new ForbiddenException('Only authorized HR administrators can approve official policy translations.');
+    }
+    const key = `${actor.organizationId}:${categoryCode}`;
+    const list = this.policyTranslations.get(key) ?? [];
+    const existing = list.find((item) => item.locale === locale);
+    const now = new Date().toISOString();
+    if (existing) {
+      existing.status = status;
+      existing.reviewedBy = actor.fullName;
+      existing.reviewedAt = now;
+    } else {
+      list.push({
+        locale,
+        title: LEAVE_CATEGORY_LABELS[categoryCode],
+        summary: `Policy translation (${locale})`,
+        status,
+        reviewedBy: actor.fullName,
+        reviewedAt: now,
+      });
+      this.policyTranslations.set(key, list);
+    }
+    this.recordAudit(
+      actor,
+      'POLICY_TRANSLATION_REVIEWED',
+      'LeavePolicy',
+      `${categoryCode}:${locale}`,
+      `Marked ${categoryCode} translation (${locale}) as ${status}.`,
+    );
+    return list;
+  }
+
+  listTenants(): TenantOverview[] {
+    return this.organizations.map((org) => ({
+      id: org.id,
+      name: org.name,
+      slug: org.slug,
+      countryCode: org.countryCode,
+      defaultLanguage: org.defaultLanguage,
+      deploymentMode: org.deploymentMode,
+      subscriptionPlan: org.subscriptionPlan,
+      employeeCount: this.employees.filter((e) => e.organizationId === org.id).length,
+      applicationCount: this.applications.filter((a) => a.organizationId === org.id).length,
+      createdAt: org.createdAt,
+    }));
+  }
+
+  onboardOrganization(payload: {
+    name: string;
+    countryCode?: string;
+    defaultLanguage?: string;
+    deploymentMode?: DeploymentMode;
+    subscriptionPlan?: Organization['subscriptionPlan'];
+    ownerFirstName: string;
+    ownerLastName: string;
+    ownerEmail: string;
+  }): { organization: Organization; owner: Employee } {
+    if (!payload.name?.trim() || !payload.ownerEmail?.trim() || !payload.ownerFirstName?.trim()) {
+      throw new BadRequestException('Organization name, owner name, and owner email are required.');
+    }
+    const slug = payload.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
+    const orgId = `org-${slug}-${Date.now().toString().slice(-4)}`;
+    const prefix = slug.slice(0, 3).toUpperCase() || 'ORG';
+
+    const org: Organization = {
+      id: orgId,
+      name: payload.name.trim(),
+      slug,
+      countryCode: payload.countryCode || 'KE',
+      timezone: payload.countryCode === 'KE' ? 'Africa/Nairobi' : 'UTC',
+      defaultLanguage: payload.defaultLanguage || 'en',
+      deploymentMode: payload.deploymentMode || 'SAAS',
+      subscriptionPlan: payload.subscriptionPlan || 'GROWTH',
+      branding: {
+        primaryColor: '#0F6B5C',
+        secondaryColor: '#D97706',
+        letterheadTitle: `${payload.name.trim().toUpperCase()} — PEOPLE & CULTURE`,
+        address: payload.countryCode === 'KE' ? 'Nairobi, Kenya' : 'Global Headquarters',
+        contactEmail: payload.ownerEmail.trim().toLowerCase(),
+        referencePrefix: `${prefix}-LV`,
+        signatoryName: `${payload.ownerFirstName.trim()} ${payload.ownerLastName?.trim() || ''}`.trim(),
+        signatoryTitle: 'Organization Owner',
+      },
+      weekendDays: [0, 6],
+      maxConcurrentDepartmentAbsencePct: 35,
+      createdAt: new Date().toISOString(),
+    };
+    this.organizations.push(org);
+
+    const deptId = `dept-${orgId}-hq`;
+    this.departments.push({
+      id: deptId,
+      organizationId: orgId,
+      name: 'Operations',
+      code: 'OPS',
+      maxAbsentCount: 1,
+    });
+
+    const owner: Employee = {
+      id: `emp-${orgId}-owner`,
+      organizationId: orgId,
+      employeeNumber: `${prefix}-0001`,
+      firstName: payload.ownerFirstName.trim(),
+      lastName: payload.ownerLastName?.trim() || 'Admin',
+      email: payload.ownerEmail.trim().toLowerCase(),
+      departmentId: deptId,
+      positionTitle: 'Organization Owner',
+      role: 'ORGANIZATION_OWNER',
+      gender: 'PREFER_NOT_TO_SAY',
+      employmentType: 'PERMANENT',
+      employmentStatus: 'ACTIVE',
+      hireDate: new Date().toISOString().slice(0, 10),
+      workScheduleDays: [1, 2, 3, 4, 5],
+      preferredLanguage: org.defaultLanguage,
+      countryCode: org.countryCode,
+      avatarInitials: `${payload.ownerFirstName[0]}${(payload.ownerLastName || 'A')[0]}`.toUpperCase(),
+    };
+    this.employees.push(owner);
+
+    // Clone all 12 baseline policies and default workflow into the isolated tenant
+    for (const p of SEED_POLICIES) {
+      this.policies.push({
+        ...structuredClone(p),
+        id: `pol-${orgId}-${p.categoryCode.toLowerCase()}`,
+        organizationId: orgId,
+      });
+    }
+    this.workflows.push({
+      ...structuredClone(SEED_WORKFLOWS[0]),
+      id: `wf-${orgId}-default`,
+      organizationId: orgId,
+    });
+    this.balances.push({
+      id: `bal-${owner.id}-annual`,
+      organizationId: orgId,
+      employeeId: owner.id,
+      categoryCode: 'ANNUAL',
+      year: 2026,
+      entitledDays: 21,
+      carriedForwardDays: 0,
+      accruedDays: 21,
+      usedDays: 0,
+      pendingDays: 0,
+      adjustedDays: 0,
+    });
+
+    return { organization: org, owner };
   }
 
   private findApproverForRole(orgId: string, employee: Employee, role: UserRole): Employee {

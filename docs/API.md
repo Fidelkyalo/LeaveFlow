@@ -45,7 +45,12 @@ Base URL (local dev): `http://localhost:4000/api/v1`
 | `GET` | `/notifications` | Fetch recipient notifications | Authenticated |
 | `POST` | `/notifications/read-all` | Mark all notifications read | Authenticated |
 | `POST` | `/notifications/:id/read` | Mark notification read | Authenticated |
-| `GET` | `/reports/summary` | Organization leave analytics summary | Authenticated |
+| `GET` | `/reports/summary?departmentId=&startDate=&endDate=` | Filtered organization leave analytics & trend data | Authenticated |
+| `GET` | `/ai/forecast` | Workforce staffing overlap alerts, SLA bottlenecks & seasonal demand | `ai:hr_intelligence` |
+| `GET` | `/policies/translations?categoryCode=` | List policy translation review records (`DRAFT` / `REVIEWED` / `AUTHORITATIVE`) | Authenticated |
+| `PATCH` | `/policies/translations/:categoryCode/:locale` | Promote policy translation review status | `policies:manage` |
+| `GET` | `/platform/tenants` | List all provisioned SaaS & Dedicated tenant organizations | Platform Admin |
+| `POST` | `/platform/organizations` | Onboard a new isolated organization with owner & 12 baseline policies | Platform Admin / Onboarding |
 | `GET` | `/audit-logs` | Immutable audit log entries | `audit:read` |
 | `GET` | `/system/jobs` | Inspect BullMQ/in-process background job queue | `audit:read` / `org:manage` |
-| `POST` | `/ai/assistant` | Assistive AI (`POLICY`, `SIMULATOR`, `HR_INTELLIGENCE`) | Role-scoped |
+| `POST` | `/ai/assistant` | Assistive AI (`POLICY`, `SIMULATOR`, `HR_INTELLIGENCE`, `FORECASTING`, `DOCUMENT_ASSISTANT`; live OpenAI when `OPENAI_API_KEY` is set) | Role-scoped |

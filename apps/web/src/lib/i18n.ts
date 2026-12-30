@@ -1,4 +1,5 @@
 import { LeaveCategoryCode, UserRole } from '@leaveflow/shared';
+import { EXTRA_LOCALE_PACKS } from './locale-pack';
 
 export type SupportedActiveLocale = 'en' | 'sw' | 'fr' | 'ar';
 
@@ -378,7 +379,7 @@ const EN: UiTranslations = {
     openRtw: 'Open RTW tracker →',
     recentCases: 'Recent Leave Case Files',
     roadmapTitle: 'Active Global Language Roadmap',
-    roadmapDesc: '4 active languages today (with RTL), 17 more queued in the shared translation architecture:',
+    roadmapDesc: 'All 21 global languages active (including RTL for Arabic, Egyptian Arabic & Urdu):',
     sampleNotifTitle: 'Action Required',
     sampleNotifBody: 'Please review pending leave updates in your workspace.',
   },
@@ -1650,7 +1651,24 @@ const AR: UiTranslations = {
 export const TRANSLATIONS: Record<string, UiTranslations> = { en: EN, sw: SW, fr: FR, ar: AR };
 
 export function getUiText(locale: string): UiTranslations {
-  return TRANSLATIONS[locale] ?? EN;
+  if (TRANSLATIONS[locale]) return TRANSLATIONS[locale];
+  const pack = EXTRA_LOCALE_PACKS[locale];
+  if (!pack) return EN;
+  return {
+    ...EN,
+    nav: { ...EN.nav, ...pack.nav },
+    common: { ...EN.common, ...pack.common },
+    dashboard: { ...EN.dashboard, ...pack.dashboard },
+    eligibility: { ...EN.eligibility, title: pack.eligibilityTitle },
+    apply: { ...EN.apply, title: pack.applyTitle },
+    approvals: { ...EN.approvals, title: pack.approvalsTitle },
+    cases: { ...EN.cases, listTitle: pack.casesTitle },
+    rtw: { ...EN.rtw, title: pack.rtwTitle },
+    policies: { ...EN.policies, title: pack.policiesTitle },
+    people: { ...EN.people, title: pack.peopleTitle },
+    reports: { ...EN.reports, title: pack.reportsTitle },
+    ai: { ...EN.ai, title: pack.aiTitle },
+  };
 }
 
 export function tCategoryName(locale: string, code: LeaveCategoryCode): string {

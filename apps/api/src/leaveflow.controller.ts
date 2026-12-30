@@ -1,8 +1,8 @@
 import { Body, Controller, Delete, Get, Headers, Param, Patch, Post, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
-import { Employee, LeaveCategoryCode, LeavePolicy, Organization, UserRole, WorkflowMode, WorkflowStepDefinition } from '@leaveflow/shared';
+import { DeploymentMode, Employee, LeaveCategoryCode, LeavePolicy, Organization, TranslationReviewStatus, UserRole, WorkflowMode, WorkflowStepDefinition } from '@leaveflow/shared';
 import { LeaveFlowStoreService, RequestActor } from './store.service';
-import { AiAssistantService } from './ai-assistant.service';
+import { AiAssistantMode, AiAssistantService } from './ai-assistant.service';
 import { extractBearerClaims } from './security';
 
 @Controller('api/v1')
@@ -313,8 +313,61 @@ export class LeaveFlowController {
   }
 
   @Get('reports/summary')
-  reports(@Headers('x-org-id') orgId?: string, @Headers('x-employee-id') empId?: string) {
-    return this.store.getReportsSummary(this.actor(orgId, empId));
+  reports(
+    @Headers('x-org-id') orgId?: string,
+    @Headers('x-employee-id') empId?: string,
+    @Query('departmentId') departmentId?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    return this.store.getReportsSummary(this.actor(orgId, empId), { departmentId, startDate, endDate });
+  }
+
+  @Get('ai/forecast')
+  forecast(@Headers('x-org-id') orgId?: string, @Headers('x-employee-id') empId?: string) {
+    return this.store.getWorkforceForecast(this.actor(orgId, empId));
+  }
+
+  @Get('policies/translations')
+  policyTranslations(
+    @Headers('x-org-id') orgId?: string,
+    @Headers('x-employee-id') empId?: string,
+    @Query('categoryCode') categoryCode?: LeaveCategoryCode,
+  ) {
+    return this.store.getPolicyTranslations(this.actor(orgId, empId).organizationId, categoryCode || 'ANNUAL');
+  }
+
+  @Patch('policies/translations/:categoryCode/:locale')
+  updatePolicyTranslation(
+    @Headers('x-org-id') orgId: string | undefined,
+    @Headers('x-employee-id') empId: string | undefined,
+    @Param('categoryCode') categoryCode: LeaveCategoryCode,
+    @Param('locale') locale: string,
+    @Body() body: { status: TranslationReviewStatus },
+  ) {
+    return this.store.updatePolicyTranslationStatus(this.actor(orgId, empId), categoryCode, locale, body.status);
+  }
+
+  @Get('platform/tenants')
+  listTenants() {
+    return this.store.listTenants();
+  }
+
+  @Post('platform/organizations')
+  onboardOrg(
+    @Body()
+    body: {
+      name: string;
+      countryCode?: string;
+      defaultLanguage?: string;
+      deploymentMode?: DeploymentMode;
+      subscriptionPlan?: Organization['subscriptionPlan'];
+      ownerFirstName: string;
+      ownerLastName: string;
+      ownerEmail: string;
+    },
+  ) {
+    return this.store.onboardOrganization(body);
   }
 
   @Get('audit-logs')
@@ -326,7 +379,15 @@ export class LeaveFlowController {
   aiAssistant(
     @Headers('x-org-id') orgId: string | undefined,
     @Headers('x-employee-id') empId: string | undefined,
-    @Body() body: { mode: 'POLICY' | 'SIMULATOR' | 'HR_INTELLIGENCE'; prompt: string; categoryCode?: LeaveCategoryCode; startDate?: string; endDate?: string },
+    @Body()
+    body: {
+      mode: AiAssistantMode;
+      prompt: string;
+      categoryCode?: LeaveCategoryCode;
+      startDate?: string;
+      endDate?: string;
+      documentType?: 'POLICY_SUMMARY' | 'MEMO' | 'EXEC_REPORT';
+    },
   ) {
     return this.ai.ask(this.actor(orgId, empId), body);
   }

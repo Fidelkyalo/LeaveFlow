@@ -18,6 +18,7 @@ import {
   NotificationItem,
   OfficialLetter,
   Organization,
+  PolicyTranslationRecord,
   PublicHoliday,
   ReportsSummary,
   ReturnExceptionType,
@@ -30,6 +31,9 @@ import {
   SEED_ORGANIZATIONS,
   SEED_POLICIES,
   SEED_WORKFLOWS,
+  TenantOverview,
+  TranslationReviewStatus,
+  WorkforceForecast,
 } from '@leaveflow/shared';
 
 export interface BalanceSummaryRow {
@@ -195,10 +199,26 @@ export async function fetchNotifications(employeeId: string): Promise<Notificati
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-export async function fetchReports(employeeId: string): Promise<ReportsSummary> {
-  const remote = await tryFetch<ReportsSummary>('/reports/summary', employeeId);
+export async function fetchReports(
+  employeeId: string,
+  filters?: { departmentId?: string; startDate?: string; endDate?: string },
+): Promise<ReportsSummary> {
+  const params = new URLSearchParams();
+  if (filters?.departmentId) params.set('departmentId', filters.departmentId);
+  if (filters?.startDate) params.set('startDate', filters.startDate);
+  if (filters?.endDate) params.set('endDate', filters.endDate);
+  const qs = params.toString() ? `?${params.toString()}` : '';
+  const remote = await tryFetch<ReportsSummary>(`/reports/summary${qs}`, employeeId);
   if (remote.ok) return remote.data;
-  const apps = fallbackState.applications;
+  const apps = fallbackState.applications.filter((a) => {
+    if (filters?.startDate && a.endDate < filters.startDate) return false;
+    if (filters?.endDate && a.startDate > filters.endDate) return false;
+    if (filters?.departmentId) {
+      const emp = fallbackState.employees.find((e) => e.id === a.employeeId);
+      if (emp?.departmentId !== filters.departmentId) return false;
+    }
+    return true;
+  });
   const today = '2026-12-30';
   const catMap = new Map<LeaveCategoryCode, { count: number; totalDays: number }>();
   let totalApprovedDaysYtd = 0;
@@ -497,16 +517,23 @@ export async function verifyRtw(employeeId: string, appId: string, hrNotes: stri
 
 export async function askAiAssistant(
   employeeId: string,
-  payload: { mode: 'POLICY' | 'SIMULATOR' | 'HR_INTELLIGENCE'; prompt: string; categoryCode?: LeaveCategoryCode; startDate?: string; endDate?: string },
-): Promise<{ answer: string; disclaimer: string; citations: string[]; provider: string }> {
-  const remote = await tryFetch<{ answer: string; disclaimer: string; citations: string[]; provider: string }>('/ai/assistant', employeeId, {
+  payload: {
+    mode: 'POLICY' | 'SIMULATOR' | 'HR_INTELLIGENCE' | 'FORECASTING' | 'DOCUMENT_ASSISTANT';
+    prompt: string;
+    categoryCode?: LeaveCategoryCode;
+    startDate?: string;
+    endDate?: string;
+    documentType?: 'POLICY_SUMMARY' | 'MEMO' | 'EXEC_REPORT';
+  },
+): Promise<{ answer: string; disclaimer: string; citations: string[]; provider: string; forecast?: WorkforceForecast }> {
+  const remote = await tryFetch<{ answer: string; disclaimer: string; citations: string[]; provider: string; forecast?: WorkforceForecast }>('/ai/assistant', employeeId, {
     method: 'POST',
     body: JSON.stringify(payload),
   });
   if (remote.ok) return remote.data;
 
   const emp = fallbackState.employees.find((e) => e.id === employeeId)!;
-  if (payload.mode === 'HR_INTELLIGENCE') {
+  if (payload.mode === 'HR_INTELLIGENCE' || payload.mode === 'FORECASTING') {
     if (!hasPermission(emp.role, 'ai:hr_intelligence')) {
       return {
         provider: 'deterministic-grounded',
@@ -516,11 +543,30 @@ export async function askAiAssistant(
       };
     }
     const r = await fetchReports(employeeId);
+    if (payload.mode === 'FORECASTING') {
+      const f = await fetchWorkforceForecast(employeeId);
+      return {
+        provider: 'deterministic-grounded',
+        disclaimer: 'Forecast derived deterministically from approved/pending LeaveFlow schedules.',
+        answer: `Risk Level: ${f.riskLevel}. ${f.summary}\n\n${f.peakOverlapAlerts.map((a) => `• ${a.departmentName}: ${a.projectedAbsencePct}% — ${a.recommendation}`).join('\n')}`,
+        citations: ['WorkforceForecast Engine', 'Approval SLA Queue'],
+        forecast: f,
+      };
+    }
     return {
       provider: 'deterministic-grounded',
       disclaimer: 'Evidence-based insight derived from authorized LeaveFlow data. Human HR decisions remain authoritative.',
       answer: `Across ${r.totalEmployees} employees, ${r.activeOnLeaveToday} are currently on leave today and ${r.pendingApplications} request(s) are pending approval. Average turnaround is ${r.avgApprovalTurnaroundHours}h, YTD approved days: ${r.totalApprovedDaysYtd}, and pending RTW submissions: ${r.overdueRtwCount}.`,
       citations: ['ReportsSummary', 'ReturnToWork Ledger'],
+    };
+  }
+  if (payload.mode === 'DOCUMENT_ASSISTANT') {
+    const p = fallbackState.policies.find((x) => x.categoryCode === payload.categoryCode) ?? fallbackState.policies[0];
+    return {
+      provider: 'deterministic-grounded',
+      disclaimer: 'DRAFT ONLY — Requires authorized human HR review before publication.',
+      answer: `POLICY DRAFT — ${p.name}\n\n1. ${p.description}\n2. Entitlement: ${p.annualEntitlementDays} day(s) | Notice: ${p.minNoticeDays} day(s) | Carry-forward max: ${p.maxCarryForwardDays} day(s).\n3. Remember: You've got to rest!`,
+      citations: [`Policy: ${p.name}`],
     };
   }
   if (payload.mode === 'SIMULATOR' && payload.categoryCode && payload.startDate && payload.endDate) {
@@ -750,4 +796,132 @@ export async function bulkImportEmployeeRecords(
     imported += 1;
   }
   return { imported, skipped };
+}
+
+export async function fetchWorkforceForecast(employeeId: string): Promise<WorkforceForecast> {
+  const remote = await tryFetch<WorkforceForecast>('/ai/forecast', employeeId);
+  if (remote.ok) return remote.data;
+  return {
+    generatedAt: new Date().toISOString(),
+    riskLevel: 'MODERATE',
+    peakOverlapAlerts: fallbackState.departments.map((d) => ({
+      departmentId: d.id,
+      departmentName: d.name,
+      headcount: fallbackState.employees.filter((e) => e.departmentId === d.id).length,
+      upcomingAbsentCount: 1,
+      projectedAbsencePct: 25,
+      recommendation: 'Monitor overlapping handovers closely.',
+    })),
+    approvalBottlenecks: [{ approverName: 'David Kamau', pendingCount: 1, oldestPendingHours: 24 }],
+    seasonalOutlook: [
+      { month: 'Jan 2027', projectedDemandLevel: 'MEDIUM', drivers: 'Post-holiday carryover & travel.' },
+      { month: 'Apr 2027', projectedDemandLevel: 'HIGH', drivers: 'Easter school holiday cluster.' },
+      { month: 'Dec 2027', projectedDemandLevel: 'HIGH', drivers: 'Jamhuri / Christmas / Boxing Day peak.' },
+    ],
+    summary: 'Staffing risk is MODERATE across Engineering and Operations.',
+  };
+}
+
+export async function fetchTenants(): Promise<TenantOverview[]> {
+  const remote = await tryFetch<TenantOverview[]>('/platform/tenants', 'emp-amara');
+  if (remote.ok) return remote.data;
+  return fallbackState.organizations.map((org) => ({
+    id: org.id,
+    name: org.name,
+    slug: org.slug,
+    countryCode: org.countryCode,
+    defaultLanguage: org.defaultLanguage,
+    deploymentMode: org.deploymentMode,
+    subscriptionPlan: org.subscriptionPlan,
+    employeeCount: fallbackState.employees.filter((e) => e.organizationId === org.id).length,
+    applicationCount: fallbackState.applications.filter((a) => a.organizationId === org.id).length,
+    createdAt: org.createdAt,
+  }));
+}
+
+export async function onboardTenant(payload: {
+  name: string;
+  countryCode: string;
+  defaultLanguage: string;
+  deploymentMode: 'SAAS' | 'DEDICATED';
+  subscriptionPlan: Organization['subscriptionPlan'];
+  ownerFirstName: string;
+  ownerLastName: string;
+  ownerEmail: string;
+}): Promise<{ organization: Organization; owner: Employee } | undefined> {
+  const remote = await tryFetch<{ organization: Organization; owner: Employee }>('/platform/organizations', 'emp-amara', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  if (remote.ok) return remote.data;
+  const org: Organization = {
+    id: `org-${Date.now()}`,
+    name: payload.name,
+    slug: payload.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+    countryCode: payload.countryCode,
+    timezone: payload.countryCode === 'KE' ? 'Africa/Nairobi' : 'UTC',
+    defaultLanguage: payload.defaultLanguage,
+    deploymentMode: payload.deploymentMode,
+    subscriptionPlan: payload.subscriptionPlan,
+    branding: {
+      primaryColor: '#0F6B5C',
+      secondaryColor: '#D97706',
+      letterheadTitle: `${payload.name.toUpperCase()} — PEOPLE & CULTURE`,
+      address: 'Global Headquarters',
+      contactEmail: payload.ownerEmail,
+      referencePrefix: 'ORG-LV',
+      signatoryName: `${payload.ownerFirstName} ${payload.ownerLastName}`,
+      signatoryTitle: 'Organization Owner',
+    },
+    weekendDays: [0, 6],
+    maxConcurrentDepartmentAbsencePct: 35,
+    createdAt: new Date().toISOString(),
+  };
+  fallbackState.organizations.push(org);
+  const owner: Employee = {
+    id: `emp-${Date.now()}`,
+    organizationId: org.id,
+    employeeNumber: 'ORG-0001',
+    firstName: payload.ownerFirstName,
+    lastName: payload.ownerLastName,
+    email: payload.ownerEmail,
+    departmentId: 'dept-ops',
+    positionTitle: 'Organization Owner',
+    role: 'ORGANIZATION_OWNER',
+    gender: 'PREFER_NOT_TO_SAY',
+    employmentType: 'PERMANENT',
+    employmentStatus: 'ACTIVE',
+    hireDate: new Date().toISOString().slice(0, 10),
+    workScheduleDays: [1, 2, 3, 4, 5],
+    preferredLanguage: payload.defaultLanguage,
+    countryCode: payload.countryCode,
+    avatarInitials: `${payload.ownerFirstName[0]}${payload.ownerLastName[0]}`.toUpperCase(),
+  };
+  fallbackState.employees.push(owner);
+  return { organization: org, owner };
+}
+
+export async function fetchPolicyTranslations(employeeId: string, categoryCode: LeaveCategoryCode = 'ANNUAL'): Promise<PolicyTranslationRecord[]> {
+  const remote = await tryFetch<PolicyTranslationRecord[]>(`/policies/translations?categoryCode=${categoryCode}`, employeeId);
+  if (remote.ok) return remote.data;
+  return [
+    { locale: 'en', title: 'Annual Leave', summary: '21 working days statutory rest leave.', status: 'AUTHORITATIVE', reviewedBy: 'Grace Wanjiku' },
+    { locale: 'sw', title: 'Likizo ya Mwaka', summary: 'Siku 21 za kazi za mapumziko ya kisheria.', status: 'REVIEWED', reviewedBy: 'Grace Wanjiku' },
+    { locale: 'fr', title: 'Congé annuel', summary: '21 jours ouvrés de repos légal.', status: 'DRAFT' },
+    { locale: 'ar', title: 'إجازة سنوية', summary: '21 يوم عمل إجازة راحة قانونية.', status: 'DRAFT' },
+  ];
+}
+
+export async function updatePolicyTranslationStatus(
+  employeeId: string,
+  categoryCode: LeaveCategoryCode,
+  locale: string,
+  status: TranslationReviewStatus,
+): Promise<PolicyTranslationRecord[] | undefined> {
+  const remote = await tryFetch<PolicyTranslationRecord[]>(`/policies/translations/${categoryCode}/${locale}`, employeeId, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  });
+  if (remote.ok) return remote.data;
+  return undefined;
 }

@@ -442,3 +442,51 @@ export interface ReportsSummary {
   departmentUtilization: Array<{ departmentId: string; departmentName: string; employeeCount: number; approvedDays: number; currentlyAbsent: number; absenceRatePct: number }>;
   monthlyTrend: Array<{ month: string; submitted: number; approved: number; rejected: number }>;
 }
+
+export type TranslationReviewStatus = 'DRAFT' | 'REVIEWED' | 'AUTHORITATIVE';
+
+export interface PolicyTranslationRecord {
+  locale: string;
+  title: string;
+  summary: string;
+  status: TranslationReviewStatus;
+  reviewedBy?: string;
+  reviewedAt?: string;
+}
+
+export interface WorkforceForecast {
+  generatedAt: string;
+  riskLevel: 'LOW' | 'MODERATE' | 'HIGH';
+  peakOverlapAlerts: Array<{
+    departmentId: string;
+    departmentName: string;
+    headcount: number;
+    upcomingAbsentCount: number;
+    projectedAbsencePct: number;
+    recommendation: string;
+  }>;
+  approvalBottlenecks: Array<{
+    approverName: string;
+    pendingCount: number;
+    oldestPendingHours: number;
+  }>;
+  seasonalOutlook: Array<{
+    month: string;
+    projectedDemandLevel: 'LOW' | 'MEDIUM' | 'HIGH';
+    drivers: string;
+  }>;
+  summary: string;
+}
+
+export interface TenantOverview {
+  id: string;
+  name: string;
+  slug: string;
+  countryCode: string;
+  defaultLanguage: string;
+  deploymentMode: DeploymentMode;
+  subscriptionPlan: Organization['subscriptionPlan'];
+  employeeCount: number;
+  applicationCount: number;
+  createdAt: string;
+}

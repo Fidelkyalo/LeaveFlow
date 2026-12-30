@@ -5,6 +5,7 @@ import {
   AlertCircle,
   BarChart3,
   Bell,
+  Building2,
   Calendar,
   CheckCircle2,
   ClipboardCheck,
@@ -46,14 +47,18 @@ import {
 } from '@/lib/api';
 import { getUiText, tCategoryName, tRole, tStatus, tWorkflowName } from '@/lib/i18n';
 import {
-  AiAssistantView,
   ApprovalsView,
   CalendarView,
   CaseFilesView,
-  ReportsView,
   ReturnToWorkView,
 } from './SecondaryViews';
 import { AuditLogsView, PeopleAdminView, SettingsAndPoliciesView } from './AdminModules';
+import {
+  EnhancedAiAssistantView,
+  EnhancedReportsView,
+  PolicyTranslationReviewCard,
+  SuperAdminPlatformView,
+} from './EnterpriseModules';
 
 type TabKey =
   | 'dashboard'
@@ -67,7 +72,8 @@ type TabKey =
   | 'people'
   | 'reports'
   | 'audit'
-  | 'ai';
+  | 'ai'
+  | 'platform';
 
 export default function LeaveFlowApp() {
   const [activeEmployeeId, setActiveEmployeeId] = useState('emp-amara');
@@ -184,6 +190,7 @@ export default function LeaveFlowApp() {
     { key: 'reports', label: t.nav.reports, icon: <BarChart3 className="h-4 w-4" /> },
     { key: 'audit', label: t.nav.audit, icon: <Shield className="h-4 w-4" /> },
     { key: 'ai', label: t.nav.ai, icon: <Sparkles className="h-4 w-4" /> },
+    { key: 'platform', label: 'SaaS Platform', icon: <Building2 className="h-4 w-4" /> },
   ];
 
   const annualBal = boot.balances.find((b) => b.categoryCode === 'ANNUAL');
@@ -294,13 +301,13 @@ export default function LeaveFlowApp() {
               <Globe2 className="h-3.5 w-3.5 text-brand-600" />
               <select
                 aria-label={t.common.language}
-                className="bg-transparent font-medium text-slate-700 outline-none"
+                className="bg-transparent font-medium text-slate-700 outline-none max-w-[165px]"
                 value={locale}
                 onChange={(e) => setLocale(e.target.value)}
               >
-                {SUPPORTED_LANGUAGES.slice(0, 4).map((l) => (
+                {SUPPORTED_LANGUAGES.map((l) => (
                   <option key={l.code} value={l.code}>
-                    {l.nativeName} {l.dir === 'rtl' ? '(RTL)' : ''}
+                    {l.nativeName} ({l.code.toUpperCase()}){l.dir === 'rtl' ? ' • RTL' : ''}
                   </option>
                 ))}
               </select>
@@ -633,11 +640,17 @@ export default function LeaveFlowApp() {
           {tab === 'cases' && <CaseFilesView boot={boot} apps={apps} locale={locale} />}
           {tab === 'rtw' && <ReturnToWorkView boot={boot} apps={apps} locale={locale} onRefresh={() => refresh(activeEmployeeId)} />}
           {tab === 'calendar' && <CalendarView boot={boot} apps={apps} locale={locale} />}
-          {tab === 'policies' && <SettingsAndPoliciesView boot={boot} locale={locale} onRefresh={() => refresh(activeEmployeeId)} />}
+          {tab === 'policies' && (
+            <div className="space-y-6">
+              <SettingsAndPoliciesView boot={boot} locale={locale} onRefresh={() => refresh(activeEmployeeId)} />
+              <PolicyTranslationReviewCard boot={boot} />
+            </div>
+          )}
           {tab === 'people' && <PeopleAdminView boot={boot} locale={locale} onRefresh={() => refresh(activeEmployeeId)} />}
-          {tab === 'reports' && <ReportsView reports={reports} locale={locale} />}
+          {tab === 'reports' && <EnhancedReportsView boot={boot} locale={locale} />}
           {tab === 'audit' && <AuditLogsView logs={auditLogs} locale={locale} allowed={hasPermission(boot.activeEmployee.role, 'audit:read')} />}
-          {tab === 'ai' && <AiAssistantView boot={boot} locale={locale} />}
+          {tab === 'ai' && <EnhancedAiAssistantView boot={boot} locale={locale} />}
+          {tab === 'platform' && <SuperAdminPlatformView />}
         </main>
       </div>
     </div>

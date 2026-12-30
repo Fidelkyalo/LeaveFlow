@@ -13,10 +13,38 @@ export function formatRestTagline(firstName: string, locale = 'en'): string {
     case 'ar':
     case 'ar-EG':
       return `عليك أن ترتاح، ${safeName}.`;
+    case 'zh':
+      return `你需要休息一下，${safeName}。`;
+    case 'hi':
+      return `आपको आराम करना चाहिए, ${safeName}।`;
     case 'es':
       return `Tienes que descansar, ${safeName}.`;
+    case 'bn':
+      return `আপনার বিশ্রাম নেওয়া উচিত, ${safeName}।`;
+    case 'pt':
+      return `Você precisa descansar, ${safeName}.`;
+    case 'ru':
+      return `Тебе нужно отдохнуть, ${safeName}.`;
+    case 'id':
+      return `Kamu harus beristirahat, ${safeName}.`;
+    case 'ur':
+      return `آپ کو آرام کرنا چاہیے، ${safeName}۔`;
     case 'de':
       return `Du musst dich ausruhen, ${safeName}.`;
+    case 'ja':
+      return `休むことも大切ですよ、${safeName}さん。`;
+    case 'pcm':
+      return `You gats rest well, ${safeName}.`;
+    case 'mr':
+      return `तुम्हाला विश्रांती घ्यायला हवी, ${safeName}.`;
+    case 'vi':
+      return `Bạn cần được nghỉ ngơi, ${safeName}.`;
+    case 'te':
+      return `మీరు విశ్రాంతి తీసుకోవాలి, ${safeName}.`;
+    case 'ha':
+      return `Ya kamata ka huta, ${safeName}.`;
+    case 'tr':
+      return `Dinlenmen gerekiyor, ${safeName}.`;
     default:
       return `You've got to rest, ${safeName}.`;
   }
@@ -229,29 +257,28 @@ export function hasPermission(role: UserRole, permission: Permission): boolean {
 }
 
 /**
- * The 21 languages specified in the LeaveFlow global strategy.
- * EN, SW (Kiswahili), FR, and AR ship with active UI dictionaries in the initial release.
+ * All 21 languages specified in the LeaveFlow global strategy — now active with UI dictionaries and RTL support.
  */
 export const SUPPORTED_LANGUAGES: LanguageMetadata[] = [
   { code: 'en', name: 'English', nativeName: 'English', dir: 'ltr', tier: 'READY' },
   { code: 'sw', name: 'Kiswahili', nativeName: 'Kiswahili', dir: 'ltr', tier: 'READY' },
   { code: 'fr', name: 'French', nativeName: 'Français', dir: 'ltr', tier: 'READY' },
   { code: 'ar', name: 'Arabic', nativeName: 'العربية', dir: 'rtl', tier: 'READY' },
-  { code: 'zh', name: 'Mandarin Chinese', nativeName: '中文', dir: 'ltr', tier: 'PLANNED' },
-  { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', dir: 'ltr', tier: 'PLANNED' },
-  { code: 'es', name: 'Spanish', nativeName: 'Español', dir: 'ltr', tier: 'PLANNED' },
-  { code: 'bn', name: 'Bengali', nativeName: 'বাংলা', dir: 'ltr', tier: 'PLANNED' },
-  { code: 'pt', name: 'Portuguese', nativeName: 'Português', dir: 'ltr', tier: 'PLANNED' },
-  { code: 'ru', name: 'Russian', nativeName: 'Русский', dir: 'ltr', tier: 'PLANNED' },
-  { code: 'id', name: 'Indonesian', nativeName: 'Bahasa Indonesia', dir: 'ltr', tier: 'PLANNED' },
-  { code: 'ur', name: 'Urdu', nativeName: 'اردو', dir: 'rtl', tier: 'PLANNED' },
-  { code: 'de', name: 'German', nativeName: 'Deutsch', dir: 'ltr', tier: 'PLANNED' },
-  { code: 'ja', name: 'Japanese', nativeName: '日本語', dir: 'ltr', tier: 'PLANNED' },
-  { code: 'pcm', name: 'Nigerian Pidgin', nativeName: 'Naijá', dir: 'ltr', tier: 'PLANNED' },
-  { code: 'ar-EG', name: 'Egyptian Arabic', nativeName: 'العربية المصرية', dir: 'rtl', tier: 'PLANNED' },
-  { code: 'mr', name: 'Marathi', nativeName: 'मराठी', dir: 'ltr', tier: 'PLANNED' },
-  { code: 'vi', name: 'Vietnamese', nativeName: 'Tiếng Việt', dir: 'ltr', tier: 'PLANNED' },
-  { code: 'te', name: 'Telugu', nativeName: 'తెలుగు', dir: 'ltr', tier: 'PLANNED' },
-  { code: 'ha', name: 'Hausa', nativeName: 'Hausa', dir: 'ltr', tier: 'PLANNED' },
-  { code: 'tr', name: 'Turkish', nativeName: 'Türkçe', dir: 'ltr', tier: 'PLANNED' },
+  { code: 'zh', name: 'Mandarin Chinese', nativeName: '中文', dir: 'ltr', tier: 'READY' },
+  { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', dir: 'ltr', tier: 'READY' },
+  { code: 'es', name: 'Spanish', nativeName: 'Español', dir: 'ltr', tier: 'READY' },
+  { code: 'bn', name: 'Bengali', nativeName: 'বাংলা', dir: 'ltr', tier: 'READY' },
+  { code: 'pt', name: 'Portuguese', nativeName: 'Português', dir: 'ltr', tier: 'READY' },
+  { code: 'ru', name: 'Russian', nativeName: 'Русский', dir: 'ltr', tier: 'READY' },
+  { code: 'id', name: 'Indonesian', nativeName: 'Bahasa Indonesia', dir: 'ltr', tier: 'READY' },
+  { code: 'ur', name: 'Urdu', nativeName: 'اردو', dir: 'rtl', tier: 'READY' },
+  { code: 'de', name: 'German', nativeName: 'Deutsch', dir: 'ltr', tier: 'READY' },
+  { code: 'ja', name: 'Japanese', nativeName: '日本語', dir: 'ltr', tier: 'READY' },
+  { code: 'pcm', name: 'Nigerian Pidgin', nativeName: 'Naijá', dir: 'ltr', tier: 'READY' },
+  { code: 'ar-EG', name: 'Egyptian Arabic', nativeName: 'العربية المصرية', dir: 'rtl', tier: 'READY' },
+  { code: 'mr', name: 'Marathi', nativeName: 'मराठी', dir: 'ltr', tier: 'READY' },
+  { code: 'vi', name: 'Vietnamese', nativeName: 'Tiếng Việt', dir: 'ltr', tier: 'READY' },
+  { code: 'te', name: 'Telugu', nativeName: 'తెలుగు', dir: 'ltr', tier: 'READY' },
+  { code: 'ha', name: 'Hausa', nativeName: 'Hausa', dir: 'ltr', tier: 'READY' },
+  { code: 'tr', name: 'Turkish', nativeName: 'Türkçe', dir: 'ltr', tier: 'READY' },
 ];

@@ -111,17 +111,17 @@ test('supports delegation, info-request replies, branding updates, custom holida
   assert.equal(delegated.approvalSteps[0].assignedApproverId, 'emp-grace');
 });
 
-test('AI assistant enforces role scope for HR Intelligence', () => {
+test('AI assistant enforces role scope for HR Intelligence', async () => {
   const store = new LeaveFlowStoreService(new LetterGeneratorService());
   const ai = new AiAssistantService(store);
 
-  const employeeRes = ai.ask(store.resolveActor('org-savannah-tech', 'emp-amara'), {
+  const employeeRes = await ai.ask(store.resolveActor('org-savannah-tech', 'emp-amara'), {
     mode: 'HR_INTELLIGENCE',
     prompt: 'How many people are on leave today?',
   });
   assert.match(employeeRes.answer, /do not have permission/i);
 
-  const hrRes = ai.ask(store.resolveActor('org-savannah-tech', 'emp-grace'), {
+  const hrRes = await ai.ask(store.resolveActor('org-savannah-tech', 'emp-grace'), {
     mode: 'HR_INTELLIGENCE',
     prompt: 'Give me an absence summary',
   });
@@ -173,4 +173,48 @@ test('supports workflow CRUD, bulk employee import, private signed document uplo
   const jobs = store.listRecentJobs(grace);
   assert.ok(Array.isArray(jobs.jobs));
   assert.equal(jobs.mode, 'in-process-dev');
+});
+
+test('supports workforce forecasting, document assistant, policy translation review, and tenant onboarding', async () => {
+  const store = new LeaveFlowStoreService(new LetterGeneratorService());
+  const ai = new AiAssistantService(store);
+  const grace = store.resolveActor('org-savannah-tech', 'emp-grace');
+
+  // Forecasting
+  const forecast = store.getWorkforceForecast(grace);
+  assert.ok(['LOW', 'MODERATE', 'HIGH'].includes(forecast.riskLevel));
+  assert.ok(forecast.peakOverlapAlerts.length > 0);
+  assert.ok(forecast.seasonalOutlook.length > 0);
+
+  // Document Assistant
+  const docRes = await ai.ask(grace, {
+    mode: 'DOCUMENT_ASSISTANT',
+    prompt: 'Draft an annual leave policy summary',
+    categoryCode: 'ANNUAL',
+    documentType: 'POLICY_SUMMARY',
+  });
+  assert.match(docRes.answer, /POLICY DRAFT/i);
+
+  // Policy translation governance
+  const updatedTrans = store.updatePolicyTranslationStatus(grace, 'ANNUAL', 'fr', 'REVIEWED');
+  assert.equal(updatedTrans.find((x) => x.locale === 'fr')?.status, 'REVIEWED');
+
+  // Multi-tenant onboarding creates isolated org + owner + 12 policies
+  const onboarded = store.onboardOrganization({
+    name: 'Rift Valley Logistics',
+    countryCode: 'KE',
+    defaultLanguage: 'sw',
+    deploymentMode: 'DEDICATED',
+    subscriptionPlan: 'DEDICATED',
+    ownerFirstName: 'Amina',
+    ownerLastName: 'Mohamed',
+    ownerEmail: 'amina@rvlogistics.co.ke',
+  });
+  assert.equal(store.getPolicies(onboarded.organization.id).length, 12);
+  assert.ok(store.listTenants().some((t) => t.id === onboarded.organization.id));
+
+  // Filtered reports
+  const engReport = store.getReportsSummary(grace, { departmentId: 'dept-eng' });
+  assert.ok(engReport.totalEmployees > 0);
+  assert.equal(engReport.departmentUtilization.length, 1);
 });
