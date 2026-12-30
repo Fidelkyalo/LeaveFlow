@@ -1,0 +1,23 @@
+{
+  "name": "leaveflow",
+  "version": "0.1.0",
+  "private": true,
+  "description": "LeaveFlow — Multi-tenant HRMS & Leave Management Platform. You've got to rest, {Employee's Name}.",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build:shared": "npm run build --workspace=@leaveflow/shared",
+    "build:api": "npm run build --workspace=@leaveflow/api",
+    "build:web": "npm run build --workspace=@leaveflow/web",
+    "build": "npm run build:shared && npm run build:api && npm run build:web",
+    "dev:api": "npm run dev --workspace=@leaveflow/api",
+    "dev:web": "npm run dev --workspace=@leaveflow/web",
+    "test": "npm run test --workspace=@leaveflow/shared && npm run test --workspace=@leaveflow/api",
+    "typecheck": "npm run typecheck --workspace=@leaveflow/shared && npm run typecheck --workspace=@leaveflow/api && npm run typecheck --workspace=@leaveflow/web"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

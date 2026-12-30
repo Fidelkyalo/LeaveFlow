@@ -1,0 +1,419 @@
+// LeaveFlow — Prisma Schema (Supabase PostgreSQL)
+// Supports both Multi-Tenant SaaS Edition and Dedicated Company Edition.
+// Tenant isolation is additionally enforced in PostgreSQL via Row Level Security (see supabase/migrations/).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum DeploymentMode {
+  SAAS
+  DEDICATED
+}
+
+enum SubscriptionPlan {
+  STARTER
+  GROWTH
+  ENTERPRISE
+  DEDICATED
+}
+
+enum UserRole {
+  PLATFORM_SUPER_ADMIN
+  ORGANIZATION_OWNER
+  HR_ADMIN
+  HR_MANAGER
+  DIRECTOR
+  DEPARTMENT_HEAD
+  LINE_MANAGER
+  EMPLOYEE
+  AUDITOR
+}
+
+enum EmploymentType {
+  PERMANENT
+  CONTRACT
+  PART_TIME
+  INTERN
+}
+
+enum EmploymentStatus {
+  ACTIVE
+  PROBATION
+  SUSPENDED
+  TERMINATED
+}
+
+enum LeaveCategoryCode {
+  ANNUAL
+  SICK
+  MATERNITY
+  PATERNITY
+  COMPASSIONATE
+  BEREAVEMENT
+  UNPAID
+  STUDY
+  EMERGENCY
+  MARRIAGE
+  ADOPTION
+  TOIL
+}
+
+enum LeaveApplicationStatus {
+  DRAFT
+  SUBMITTED
+  IN_REVIEW
+  INFO_REQUESTED
+  APPROVED
+  REJECTED
+  CANCELLED
+  IN_PROGRESS
+  RTW_PENDING
+  COMPLETED
+}
+
+enum ApprovalStepStatus {
+  PENDING
+  WAITING
+  APPROVED
+  REJECTED
+  INFO_REQUESTED
+  DELEGATED
+  ESCALATED
+  SKIPPED
+}
+
+enum ReturnExceptionType {
+  ON_TIME
+  EARLY_RETURN
+  LATE_RETURN
+  NO_SHOW
+  MEDICAL_EXTENSION
+}
+
+enum ReturnVerificationStatus {
+  PENDING_SUBMISSION
+  SUBMITTED
+  VERIFIED
+  ADJUSTMENT_REQUIRED
+}
+
+model Organization {
+  id                                String             @id @default(cuid())
+  name                              String
+  slug                              String             @unique
+  countryCode                       String             @default("KE")
+  timezone                          String             @default("Africa/Nairobi")
+  defaultLanguage                   String             @default("en")
+  deploymentMode                    DeploymentMode     @default(SAAS)
+  subscriptionPlan                  SubscriptionPlan   @default(GROWTH)
+  brandingConfig                    Json
+  weekendDays                       Int[]              @default([0, 6])
+  maxConcurrentDepartmentAbsencePct Int                @default(35)
+  createdAt                         DateTime           @default(now())
+  updatedAt                         DateTime           @updatedAt
+
+  departments     Department[]
+  employees       Employee[]
+  policies        LeavePolicy[]
+  workflows       ApprovalWorkflow[]
+  balances        LeaveBalance[]
+  applications    LeaveApplication[]
+  holidays        PublicHoliday[]
+  notifications   Notification[]
+  auditLogs       AuditLog[]
+}
+
+model Department {
+  id              String       @id @default(cuid())
+  organizationId  String
+  name            String
+  code            String
+  headEmployeeId  String?
+  maxAbsentCount  Int          @default(1)
+  createdAt       DateTime     @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employees    Employee[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId])
+}
+
+model Employee {
+  id                String           @id @default(cuid())
+  organizationId    String
+  authUserId        String?          @unique
+  employeeNumber    String
+  firstName         String
+  lastName          String
+  email             String
+  departmentId      String
+  positionTitle     String
+  role              UserRole         @default(EMPLOYEE)
+  managerId         String?
+  gender            String
+  employmentType    EmploymentType   @default(PERMANENT)
+  employmentStatus  EmploymentStatus @default(ACTIVE)
+  hireDate          DateTime         @db.Date
+  probationEndDate  DateTime?        @db.Date
+  workScheduleDays  Int[]            @default([1, 2, 3, 4, 5])
+  preferredLanguage String           @default("en")
+  countryCode       String           @default("KE")
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  organization  Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  department    Department         @relation(fields: [departmentId], references: [id])
+  manager       Employee?          @relation("ReportingLine", fields: [managerId], references: [id])
+  directReports Employee[]         @relation("ReportingLine")
+  balances      LeaveBalance[]
+  applications  LeaveApplication[]
+
+  @@unique([organizationId, employeeNumber])
+  @@unique([organizationId, email])
+  @@index([organizationId, departmentId])
+}
+
+model PublicHoliday {
+  id                String        @id @default(cuid())
+  organizationId    String?
+  countryCode       String
+  date              DateTime      @db.Date
+  name              String
+  isRecurringAnnual Boolean       @default(false)
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([countryCode, date])
+}
+
+model LeavePolicy {
+  id                         String            @id @default(cuid())
+  organizationId             String
+  categoryCode               LeaveCategoryCode
+  name                       String
+  description                String
+  isPaid                     Boolean           @default(true)
+  annualEntitlementDays      Decimal           @db.Decimal(6, 2)
+  accrualMethod              String            @default("UPFRONT")
+  maxCarryForwardDays        Decimal           @default(0) @db.Decimal(6, 2)
+  carryForwardExpiryMonth    Int?
+  minServiceMonths           Int               @default(0)
+  allowedDuringProbation     Boolean           @default(false)
+  probationMaxDays           Int?
+  allowedEmploymentTypes     EmploymentType[]
+  eligibleGenders            String[]
+  requiresSupportingDocument Boolean           @default(false)
+  documentRequiredAfterDays  Int?
+  documentDescription        String?
+  minNoticeDays              Int               @default(0)
+  maxConsecutiveDays         Int?
+  requiresHandover           Boolean           @default(false)
+  requiresHrReview           Boolean           @default(false)
+  requiresHrReviewAboveDays  Int?
+  countsWeekendsAndHolidays  Boolean           @default(false)
+  allowNegativeBalance       Boolean           @default(false)
+  rtwRequired                Boolean           @default(true)
+  colorToken                 String            @default("#0F6B5C")
+  updatedAt                  DateTime          @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, categoryCode])
+}
+
+model LeaveBalance {
+  id                 String            @id @default(cuid())
+  organizationId     String
+  employeeId         String
+  categoryCode       LeaveCategoryCode
+  year               Int
+  entitledDays       Decimal           @db.Decimal(6, 2)
+  carriedForwardDays Decimal           @default(0) @db.Decimal(6, 2)
+  accruedDays        Decimal           @db.Decimal(6, 2)
+  usedDays           Decimal           @default(0) @db.Decimal(6, 2)
+  pendingDays        Decimal           @default(0) @db.Decimal(6, 2)
+  adjustedDays       Decimal           @default(0) @db.Decimal(6, 2)
+  updatedAt          DateTime          @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employee     Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([employeeId, categoryCode, year])
+  @@index([organizationId, employeeId])
+}
+
+model ApprovalWorkflow {
+  id             String             @id @default(cuid())
+  organizationId String
+  name           String
+  departmentId   String?
+  categoryCode   LeaveCategoryCode?
+  mode           String             @default("SEQUENTIAL")
+  isDefault      Boolean            @default(false)
+  stepsConfig    Json
+  updatedAt      DateTime           @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+}
+
+model LeaveApplication {
+  id                 String                 @id @default(cuid())
+  referenceNumber    String                 @unique
+  organizationId     String
+  employeeId         String
+  categoryCode       LeaveCategoryCode
+  startDate          DateTime               @db.Date
+  endDate            DateTime               @db.Date
+  workingDays        Decimal                @db.Decimal(6, 2)
+  calendarDays       Int
+  expectedReturnDate DateTime               @db.Date
+  reason             String
+  handoverEmployeeId String?
+  handoverNotes      String?
+  contactDuringLeave String?
+  status             LeaveApplicationStatus @default(SUBMITTED)
+  workflowId         String
+  workflowName       String
+  rejectionReason    String?
+  submittedAt        DateTime               @default(now())
+  finalDecisionAt    DateTime?
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+
+  organization   Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employee       Employee              @relation(fields: [employeeId], references: [id])
+  approvalSteps  ApprovalStep[]
+  documents      SupportingDocument[]
+  officialLetter OfficialLetter?
+  returnToWork   ReturnToWorkRecord?
+  timelineEvents CaseTimelineEvent[]
+
+  @@index([organizationId, status])
+  @@index([organizationId, employeeId])
+}
+
+model ApprovalStep {
+  id                   String             @id @default(cuid())
+  applicationId        String
+  order                Int
+  label                String
+  approverRole         UserRole
+  assignedApproverId   String
+  delegatedToId        String?
+  status               ApprovalStepStatus @default(WAITING)
+  comment              String?
+  decidedAt            DateTime?
+  escalationDueAt      DateTime
+
+  application LeaveApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, order])
+}
+
+model SupportingDocument {
+  id            String   @id @default(cuid())
+  applicationId String
+  fileName      String
+  mimeType      String
+  sizeBytes     Int
+  storageKey    String
+  documentKind  String
+  uploadedBy    String
+  uploadedAt    DateTime @default(now())
+
+  application LeaveApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+}
+
+model OfficialLetter {
+  id                 String   @id @default(cuid())
+  applicationId      String   @unique
+  referenceNumber    String   @unique
+  type               String // APPROVAL | REJECTION
+  signatoryName      String
+  signatoryTitle     String
+  htmlContent        String
+  pdfStorageKey      String?
+  issuedAt           DateTime @default(now())
+
+  application LeaveApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+}
+
+model ReturnToWorkRecord {
+  id                            String                   @id @default(cuid())
+  applicationId                 String                   @unique
+  employeeId                    String
+  expectedReturnDate            DateTime                 @db.Date
+  actualReturnDate              DateTime?                @db.Date
+  exceptionType                 ReturnExceptionType      @default(ON_TIME)
+  fitToWorkConfirmed            Boolean                  @default(false)
+  handoverReclaimed             Boolean                  @default(false)
+  employeeNotes                 String?
+  submittedAt                   DateTime?
+  verificationStatus            ReturnVerificationStatus @default(PENDING_SUBMISSION)
+  verifiedById                  String?
+  verifiedAt                    DateTime?
+  hrNotes                       String?
+  proposedBalanceAdjustmentDays Decimal?                 @db.Decimal(6, 2)
+
+  application LeaveApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+}
+
+model CaseTimelineEvent {
+  id            String   @id @default(cuid())
+  applicationId String
+  actorId       String
+  actorName     String
+  actorRole     UserRole
+  eventType     String
+  summary       String
+  metadata      Json?
+  createdAt     DateTime @default(now())
+
+  application LeaveApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, createdAt])
+}
+
+model Notification {
+  id                   String   @id @default(cuid())
+  organizationId       String
+  recipientEmployeeId  String
+  type                 String
+  title                String
+  message              String
+  relatedApplicationId String?
+  read                 Boolean  @default(false)
+  createdAt            DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, recipientEmployeeId, read])
+}
+
+model AuditLog {
+  id             String   @id @default(cuid())
+  organizationId String
+  actorId        String
+  actorName      String
+  actorRole      UserRole
+  action         String
+  entityType     String
+  entityId       String
+  details        String
+  ipAddress      String?
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+}

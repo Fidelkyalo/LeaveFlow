@@ -1,0 +1,29 @@
+# LeaveFlow — Local & Dedicated Company Edition Infrastructure
+# Provides PostgreSQL 16 (Supabase-compatible) + Redis 7 (BullMQ queues)
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: leaveflow-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: leaveflow_dev_password
+      POSTGRES_DB: leaveflow
+    ports:
+      - "5432:5432"
+    volumes:
+      - leaveflow_pgdata:/var/lib/postgresql/data
+      - ./supabase/migrations/0001_rls_and_storage.sql:/docker-entrypoint-initdb.d/0001_rls_and_storage.sql:ro
+
+  redis:
+    image: redis:7-alpine
+    container_name: leaveflow-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - leaveflow_redisdata:/data
+
+volumes:
+  leaveflow_pgdata:
+  leaveflow_redisdata:
