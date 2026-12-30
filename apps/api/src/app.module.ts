@@ -5,6 +5,7 @@ import { LetterGeneratorService } from './letter-generator.service';
 import { AiAssistantService } from './ai-assistant.service';
 import { PrivateStorageService } from './storage.service';
 import { JobQueueService } from './queue.service';
+import { AuthService } from './auth.service';
 
 @Module({
   controllers: [LeaveFlowController],
@@ -14,6 +15,7 @@ import { JobQueueService } from './queue.service';
     JobQueueService,
     LeaveFlowStoreService,
     AiAssistantService,
+    AuthService,
   ],
 })
 export class AppModule {}

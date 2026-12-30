@@ -13,6 +13,7 @@ import {
   FolderArchive,
   Globe2,
   LayoutDashboard,
+  LogOut,
   Menu,
   RotateCcw,
   Shield,
@@ -36,6 +37,7 @@ import {
 } from '@leaveflow/shared';
 import {
   BootstrapPayload,
+  clearSession,
   fetchApplications,
   fetchAuditLogs,
   fetchBootstrap,
@@ -44,6 +46,7 @@ import {
   markAllNotificationsRead,
   runEligibilityCheck,
   submitLeaveApplication,
+  type Session,
 } from '@/lib/api';
 import { getUiText, tCategoryName, tRole, tStatus, tWorkflowName } from '@/lib/i18n';
 import {
@@ -75,8 +78,15 @@ type TabKey =
   | 'ai'
   | 'platform';
 
-export default function LeaveFlowApp() {
-  const [activeEmployeeId, setActiveEmployeeId] = useState('emp-amara');
+interface Props {
+  session: Session;
+  onLogout: () => void;
+}
+
+export default function LeaveFlowApp({ session, onLogout }: Props) {
+  // Identity comes from the JWT session - no demo switcher
+  const activeEmployeeId = session.employeeId;
+
   const [locale, setLocale] = useState('en');
   const [tab, setTab] = useState<TabKey>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -99,7 +109,7 @@ export default function LeaveFlowApp() {
   const [applyStart, setApplyStart] = useState('2027-02-01');
   const [applyEnd, setApplyEnd] = useState('2027-02-05');
   const [applyReason, setApplyReason] = useState('');
-  const [applyHandover, setApplyHandover] = useState('emp-kevin');
+  const [applyHandover, setApplyHandover] = useState('');
   const [applyNotes, setApplyNotes] = useState('');
   const [applyDoc, setApplyDoc] = useState('');
   const [applyStatusMsg, setApplyStatusMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -107,32 +117,37 @@ export default function LeaveFlowApp() {
   const langMeta = SUPPORTED_LANGUAGES.find((l) => l.code === locale) ?? SUPPORTED_LANGUAGES[0];
   const t = getUiText(locale);
 
-  const refresh = useCallback(async (empId = activeEmployeeId) => {
+  const refresh = useCallback(async () => {
     const [b, a, n, r] = await Promise.all([
-      fetchBootstrap(empId),
-      fetchApplications(empId),
-      fetchNotifications(empId),
-      fetchReports(empId),
+      fetchBootstrap(activeEmployeeId),
+      fetchApplications(activeEmployeeId),
+      fetchNotifications(activeEmployeeId),
+      fetchReports(activeEmployeeId),
     ]);
     setBoot(b);
     setApps(a);
     setNotifications(n);
     setReports(r);
+    // Set a sensible default handover employee (first colleague)
+    setApplyHandover((prev) => prev || b.employees.find((e) => e.id !== activeEmployeeId)?.id || '');
     if (hasPermission(b.activeEmployee.role, 'audit:read')) {
-      setAuditLogs(await fetchAuditLogs(empId));
+      setAuditLogs(await fetchAuditLogs(activeEmployeeId));
     } else {
       setAuditLogs([]);
     }
   }, [activeEmployeeId]);
 
-  useEffect(() => {
-    refresh(activeEmployeeId);
-  }, [activeEmployeeId, refresh]);
+  useEffect(() => { refresh(); }, [refresh]);
 
   useEffect(() => {
     document.documentElement.dir = langMeta.dir;
     document.documentElement.lang = langMeta.code;
   }, [langMeta]);
+
+  function handleLogout() {
+    clearSession();
+    onLogout();
+  }
 
   async function handleEligibilityRun(e?: React.FormEvent) {
     e?.preventDefault();
@@ -162,7 +177,7 @@ export default function LeaveFlowApp() {
       setApplyReason('');
       setApplyNotes('');
       setApplyDoc('');
-      await refresh(activeEmployeeId);
+      await refresh();
     }
   }
 
@@ -178,26 +193,26 @@ export default function LeaveFlowApp() {
   }
 
   const navItems: Array<{ key: TabKey; label: string; icon: React.ReactNode }> = [
-    { key: 'dashboard', label: t.nav.dashboard, icon: <LayoutDashboard className="h-4 w-4" /> },
+    { key: 'dashboard',   label: t.nav.dashboard,   icon: <LayoutDashboard className="h-4 w-4" /> },
     { key: 'eligibility', label: t.nav.eligibility, icon: <ShieldCheck className="h-4 w-4" /> },
-    { key: 'apply', label: t.nav.apply, icon: <FilePlus2 className="h-4 w-4" /> },
-    { key: 'approvals', label: t.nav.approvals, icon: <ClipboardCheck className="h-4 w-4" /> },
-    { key: 'cases', label: t.nav.cases, icon: <FolderArchive className="h-4 w-4" /> },
-    { key: 'rtw', label: t.nav.rtw, icon: <RotateCcw className="h-4 w-4" /> },
-    { key: 'calendar', label: t.nav.calendar, icon: <Calendar className="h-4 w-4" /> },
-    { key: 'policies', label: t.nav.policies, icon: <SlidersHorizontal className="h-4 w-4" /> },
-    { key: 'people', label: t.nav.people, icon: <Users className="h-4 w-4" /> },
-    { key: 'reports', label: t.nav.reports, icon: <BarChart3 className="h-4 w-4" /> },
-    { key: 'audit', label: t.nav.audit, icon: <Shield className="h-4 w-4" /> },
-    { key: 'ai', label: t.nav.ai, icon: <Sparkles className="h-4 w-4" /> },
-    { key: 'platform', label: 'SaaS Platform', icon: <Building2 className="h-4 w-4" /> },
+    { key: 'apply',       label: t.nav.apply,       icon: <FilePlus2 className="h-4 w-4" /> },
+    { key: 'approvals',   label: t.nav.approvals,   icon: <ClipboardCheck className="h-4 w-4" /> },
+    { key: 'cases',       label: t.nav.cases,       icon: <FolderArchive className="h-4 w-4" /> },
+    { key: 'rtw',         label: t.nav.rtw,         icon: <RotateCcw className="h-4 w-4" /> },
+    { key: 'calendar',    label: t.nav.calendar,    icon: <Calendar className="h-4 w-4" /> },
+    { key: 'policies',    label: t.nav.policies,    icon: <SlidersHorizontal className="h-4 w-4" /> },
+    { key: 'people',      label: t.nav.people,      icon: <Users className="h-4 w-4" /> },
+    { key: 'reports',     label: t.nav.reports,     icon: <BarChart3 className="h-4 w-4" /> },
+    { key: 'audit',       label: t.nav.audit,       icon: <Shield className="h-4 w-4" /> },
+    { key: 'ai',          label: t.nav.ai,          icon: <Sparkles className="h-4 w-4" /> },
+    { key: 'platform',    label: 'SaaS Platform',   icon: <Building2 className="h-4 w-4" /> },
   ];
 
   const annualBal = boot.balances.find((b) => b.categoryCode === 'ANNUAL');
-  const sickBal = boot.balances.find((b) => b.categoryCode === 'SICK');
-  const unreadNotifs = notifications.filter((n) => !n.read).length;
+  const sickBal   = boot.balances.find((b) => b.categoryCode === 'SICK');
+  const unreadNotifs        = notifications.filter((n) => !n.read).length;
   const pendingApprovalCount = apps.filter((a) => ['SUBMITTED', 'IN_REVIEW', 'INFO_REQUESTED'].includes(a.status)).length;
-  const rtwPendingCount = apps.filter((a) => a.returnToWork?.verificationStatus === 'PENDING_SUBMISSION').length;
+  const rtwPendingCount     = apps.filter((a) => a.returnToWork?.verificationStatus === 'PENDING_SUBMISSION').length;
 
   const localizedEligibilitySummary = checkResult
     ? checkResult.overallStatus === 'BLOCKED'
@@ -209,8 +224,10 @@ export default function LeaveFlowApp() {
 
   return (
     <div className="min-h-screen flex bg-canvas text-slate-900">
-      {/* Desktop Sidebar */}
+
+      {/* ── Desktop Sidebar ── */}
       <aside className="hidden lg:flex lg:w-64 lg:flex-col bg-brand-900 text-brand-50 shrink-0 sticky top-0 h-screen">
+        {/* Logo */}
         <div className="p-5 flex items-center gap-3 border-b border-brand-800">
           <div className="h-10 w-10 rounded-xl bg-brand-500 flex items-center justify-center shadow-sm">
             <SunMedium className="h-5 w-5 text-amber-300" />
@@ -221,6 +238,7 @@ export default function LeaveFlowApp() {
           </div>
         </div>
 
+        {/* Nav */}
         <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
           {navItems.map((item) => (
             <button
@@ -232,10 +250,7 @@ export default function LeaveFlowApp() {
                   : 'text-brand-100/80 hover:bg-brand-800 hover:text-white'
               }`}
             >
-              <span className="flex items-center gap-2.5">
-                {item.icon}
-                {item.label}
-              </span>
+              <span className="flex items-center gap-2.5">{item.icon}{item.label}</span>
               {item.key === 'approvals' && pendingApprovalCount > 0 && (
                 <span className="rounded-full bg-amber-400 text-brand-900 text-[10px] font-bold px-2 py-0.5">{pendingApprovalCount}</span>
               )}
@@ -246,39 +261,66 @@ export default function LeaveFlowApp() {
           ))}
         </nav>
 
-        <div className="p-4 border-t border-brand-800 text-[11px] text-brand-200 space-y-1.5">
-          <div className="flex items-center gap-1.5">
+        {/* Logged-in user + logout */}
+        <div className="p-4 border-t border-brand-800 space-y-3">
+          <div className="flex items-center gap-2.5">
+            <span className="h-8 w-8 rounded-full bg-brand-500 text-white text-xs font-bold flex items-center justify-center shrink-0">
+              {boot.activeEmployee.avatarInitials}
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-white truncate">{boot.activeEmployee.firstName} {boot.activeEmployee.lastName}</p>
+              <p className="text-[11px] text-brand-300 truncate">{tRole(locale, boot.activeEmployee.role)}</p>
+            </div>
+          </div>
+          <button
+            onClick={handleLogout}
+            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-brand-200 hover:bg-brand-800 hover:text-white transition"
+          >
+            <LogOut className="h-3.5 w-3.5" /> Sign out
+          </button>
+          <div className="flex items-center gap-1.5 text-[11px] text-brand-300">
             <span className={`h-2 w-2 rounded-full ${boot.connectedToApi ? 'bg-emerald-400' : 'bg-amber-400'}`} />
             <span>{boot.connectedToApi ? t.common.apiLive : t.common.localPreview}</span>
           </div>
-          <p className="text-brand-300">{t.common.editionLabel}</p>
         </div>
       </aside>
 
-      {/* Mobile Drawer */}
+      {/* ── Mobile Drawer ── */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div className="fixed inset-0 bg-black/40" onClick={() => setMobileMenuOpen(false)} />
-          <div className="relative w-64 bg-brand-900 text-white p-4 space-y-2 z-10 overflow-y-auto">
+          <div className="relative w-64 bg-brand-900 text-white p-4 space-y-2 z-10 overflow-y-auto flex flex-col">
             <div className="flex items-center justify-between pb-3 border-b border-brand-800">
               <span className="font-bold">{t.appName}</span>
               <button onClick={() => setMobileMenuOpen(false)}><X className="h-5 w-5" /></button>
             </div>
-            {navItems.map((item) => (
+            <nav className="flex-1 space-y-1">
+              {navItems.map((item) => (
+                <button
+                  key={item.key}
+                  onClick={() => { setTab(item.key); setMobileMenuOpen(false); }}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium ${tab === item.key ? 'bg-brand-500' : 'hover:bg-brand-800'}`}
+                >
+                  {item.icon} {item.label}
+                </button>
+              ))}
+            </nav>
+            <div className="pt-3 border-t border-brand-800 space-y-2">
+              <p className="text-xs text-brand-200 font-semibold">{boot.activeEmployee.firstName} {boot.activeEmployee.lastName}</p>
               <button
-                key={item.key}
-                onClick={() => { setTab(item.key); setMobileMenuOpen(false); }}
-                className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium ${tab === item.key ? 'bg-brand-500' : 'hover:bg-brand-800'}`}
+                onClick={handleLogout}
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-brand-200 hover:bg-brand-800 hover:text-white transition"
               >
-                {item.icon} {item.label}
+                <LogOut className="h-3.5 w-3.5" /> Sign out
               </button>
-            ))}
+            </div>
           </div>
         </div>
       )}
 
-      {/* Main Content */}
+      {/* ── Main Content ── */}
       <div className="flex-1 flex flex-col min-w-0">
+
         {/* Top Bar */}
         <header className="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-borderSoft px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -301,7 +343,7 @@ export default function LeaveFlowApp() {
               <Globe2 className="h-3.5 w-3.5 text-brand-600" />
               <select
                 aria-label={t.common.language}
-                className="bg-transparent font-medium text-slate-700 outline-none max-w-[165px]"
+                className="bg-transparent font-medium text-slate-700 outline-none max-w-[140px]"
                 value={locale}
                 onChange={(e) => setLocale(e.target.value)}
               >
@@ -312,20 +354,6 @@ export default function LeaveFlowApp() {
                 ))}
               </select>
             </div>
-
-            {/* Role / Persona Switcher */}
-            <select
-              aria-label={t.common.rolePreview}
-              className="rounded-xl border border-borderSoft bg-canvas px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none"
-              value={activeEmployeeId}
-              onChange={(e) => setActiveEmployeeId(e.target.value)}
-            >
-              {boot.employees.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.firstName} ({tRole(locale, e.role)})
-                </option>
-              ))}
-            </select>
 
             {/* Notifications */}
             <div className="relative">
@@ -349,10 +377,7 @@ export default function LeaveFlowApp() {
                       {unreadNotifs > 0 && (
                         <button
                           className="text-[11px] font-semibold text-brand-600"
-                          onClick={async () => {
-                            await markAllNotificationsRead(activeEmployeeId);
-                            await refresh(activeEmployeeId);
-                          }}
+                          onClick={async () => { await markAllNotificationsRead(activeEmployeeId); await refresh(); }}
                         >
                           {t.extras.markAllRead}
                         </button>
@@ -373,14 +398,25 @@ export default function LeaveFlowApp() {
                 </div>
               )}
             </div>
+
+            {/* Logout button (top bar, visible on mobile) */}
+            <button
+              onClick={handleLogout}
+              className="lg:hidden p-2 rounded-xl border border-borderSoft bg-white hover:bg-red-50 hover:border-red-200 hover:text-red-600 transition"
+              aria-label="Sign out"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
           </div>
         </header>
 
-        {/* Page Body */}
+        {/* ── Page Body ── */}
         <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
+
+          {/* DASHBOARD */}
           {tab === 'dashboard' && (
             <div className="space-y-6">
-              {/* Rest Hero Banner */}
+              {/* Hero */}
               <div className="rounded-3xl bg-gradient-to-br from-brand-700 via-brand-600 to-brand-800 text-white p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-md">
                 <div className="space-y-2 max-w-xl">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-brand-50">
@@ -425,53 +461,90 @@ export default function LeaveFlowApp() {
                 </div>
               </div>
 
-              {/* Recent Case Files & Global Language Roadmap */}
+              {/* Profile card + recent cases */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                {/* Profile */}
+                <div className="lg:col-span-4 card-surface p-5 space-y-4">
+                  <h3 className="font-bold text-slate-900">My Profile</h3>
+                  <div className="flex items-center gap-3">
+                    <span className="h-14 w-14 rounded-2xl bg-brand-100 text-brand-700 text-lg font-bold flex items-center justify-center shrink-0">
+                      {boot.activeEmployee.avatarInitials}
+                    </span>
+                    <div>
+                      <p className="font-bold text-slate-900">{boot.activeEmployee.firstName} {boot.activeEmployee.lastName}</p>
+                      <p className="text-xs text-slate-500">{boot.activeEmployee.employeeNumber}</p>
+                      <p className="text-xs text-brand-700 font-semibold mt-0.5">{tRole(locale, boot.activeEmployee.role)}</p>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    {[
+                      { label: 'Position',    value: boot.activeEmployee.positionTitle },
+                      { label: 'Department',  value: boot.departments.find((d) => d.id === boot.activeEmployee.departmentId)?.name ?? '-' },
+                      { label: 'Status',      value: boot.activeEmployee.employmentStatus },
+                      { label: 'Hire Date',   value: boot.activeEmployee.hireDate },
+                      { label: 'Email',       value: boot.activeEmployee.email },
+                      { label: 'Country',     value: boot.activeEmployee.countryCode },
+                    ].map(({ label, value }) => (
+                      <div key={label} className="rounded-xl bg-canvas p-2.5">
+                        <p className="text-slate-400 text-[11px]">{label}</p>
+                        <p className="font-semibold text-slate-800 truncate">{value}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Recent Cases */}
                 <div className="lg:col-span-8 card-surface p-5 space-y-3">
                   <div className="flex items-center justify-between">
                     <h3 className="font-bold text-slate-900">{t.dashboard.recentCases}</h3>
                     <button onClick={() => setTab('cases')} className="text-xs font-semibold text-brand-600 hover:underline">{t.common.viewAll}</button>
                   </div>
-                  <div className="space-y-2.5">
-                    {apps.slice(0, 4).map((app) => {
-                      const emp = boot.employees.find((e) => e.id === app.employeeId);
-                      return (
-                        <div key={app.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-borderSoft p-3.5 hover:bg-canvas/60">
-                          <div>
-                            <p className="text-sm font-semibold text-slate-800">
-                              {emp ? `${emp.firstName} ${emp.lastName}` : app.employeeId} - {tCategoryName(locale, app.categoryCode)}
-                            </p>
-                            <p className="text-xs text-slate-500">{app.referenceNumber} &bull; {app.startDate} → {app.endDate} ({app.workingDays} {t.common.workingDays.toLowerCase()})</p>
+                  {apps.length === 0 ? (
+                    <p className="text-sm text-slate-500 py-4 text-center">No leave applications yet.</p>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {apps.slice(0, 4).map((app) => {
+                        const emp = boot.employees.find((e) => e.id === app.employeeId);
+                        return (
+                          <div key={app.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-borderSoft p-3.5 hover:bg-canvas/60">
+                            <div>
+                              <p className="text-sm font-semibold text-slate-800">
+                                {emp ? `${emp.firstName} ${emp.lastName}` : app.employeeId} - {tCategoryName(locale, app.categoryCode)}
+                              </p>
+                              <p className="text-xs text-slate-500">{app.referenceNumber} &bull; {app.startDate} → {app.endDate} ({app.workingDays} {t.common.workingDays.toLowerCase()})</p>
+                            </div>
+                            <span className="badge bg-brand-50 text-brand-700 border border-brand-200">{tStatus(locale, app.status)}</span>
                           </div>
-                          <span className="badge bg-brand-50 text-brand-700 border border-brand-200">{tStatus(locale, app.status)}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
+              </div>
 
-                <div className="lg:col-span-4 card-surface p-5 space-y-3">
-                  <h3 className="font-bold text-slate-900">{t.dashboard.roadmapTitle}</h3>
-                  <p className="text-xs text-slate-500">{t.dashboard.roadmapDesc}</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {SUPPORTED_LANGUAGES.map((l) => (
-                      <span
-                        key={l.code}
-                        className={`text-[11px] px-2 py-0.5 rounded-full border ${
-                          l.tier === 'READY'
-                            ? 'bg-brand-50 border-brand-200 text-brand-700 font-semibold'
-                            : 'bg-canvas border-borderSoft text-slate-500'
-                        }`}
-                      >
-                        {l.nativeName}
-                      </span>
-                    ))}
-                  </div>
+              {/* Language roadmap */}
+              <div className="card-surface p-5 space-y-3">
+                <h3 className="font-bold text-slate-900">{t.dashboard.roadmapTitle}</h3>
+                <p className="text-xs text-slate-500">{t.dashboard.roadmapDesc}</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {SUPPORTED_LANGUAGES.map((l) => (
+                    <span
+                      key={l.code}
+                      className={`text-[11px] px-2 py-0.5 rounded-full border ${
+                        l.tier === 'READY'
+                          ? 'bg-brand-50 border-brand-200 text-brand-700 font-semibold'
+                          : 'bg-canvas border-borderSoft text-slate-500'
+                      }`}
+                    >
+                      {l.nativeName}
+                    </span>
+                  ))}
                 </div>
               </div>
             </div>
           )}
 
+          {/* ELIGIBILITY */}
           {tab === 'eligibility' && (
             <div className="space-y-5 max-w-4xl">
               <div>
@@ -512,7 +585,6 @@ export default function LeaveFlowApp() {
                       <p className="text-slate-600">{t.common.expectedReturn}: <strong>{checkResult.workingDayBreakdown.expectedReturnDate}</strong></p>
                     </div>
                   </div>
-
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="card-surface p-4 space-y-2">
                       <h3 className="text-sm font-bold flex items-center gap-2">
@@ -527,7 +599,6 @@ export default function LeaveFlowApp() {
                         </ul>
                       )}
                     </div>
-
                     <div className="card-surface p-4 space-y-2">
                       <h3 className="text-sm font-bold flex items-center gap-2">
                         {checkResult.balance.sufficient ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <AlertCircle className="h-4 w-4 text-red-600" />}
@@ -541,7 +612,6 @@ export default function LeaveFlowApp() {
                         {t.eligibility.weekendsExcluded}: {checkResult.workingDayBreakdown.weekendDaysExcluded} &bull; {t.eligibility.holidaysExcluded}: {checkResult.workingDayBreakdown.holidayDaysExcluded.length}
                       </p>
                     </div>
-
                     <div className="card-surface p-4 space-y-2">
                       <h3 className="text-sm font-bold flex items-center gap-2">
                         {checkResult.scheduling.available ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <AlertCircle className="h-4 w-4 text-amber-600" />}
@@ -553,12 +623,9 @@ export default function LeaveFlowApp() {
                       {checkResult.scheduling.warnings.length === 0 ? (
                         <p className="text-xs text-emerald-700">{t.eligibility.noConflicts}</p>
                       ) : (
-                        checkResult.scheduling.warnings.map((w) => (
-                          <p key={w} className="text-xs text-amber-700">&bull; {w}</p>
-                        ))
+                        checkResult.scheduling.warnings.map((w) => <p key={w} className="text-xs text-amber-700">&bull; {w}</p>)
                       )}
                     </div>
-
                     <div className="card-surface p-4 space-y-2">
                       <h3 className="text-sm font-bold text-slate-800">{t.eligibility.card4Title}</h3>
                       <p className="text-xs text-slate-700">
@@ -574,6 +641,7 @@ export default function LeaveFlowApp() {
             </div>
           )}
 
+          {/* APPLY */}
           {tab === 'apply' && (
             <div className="max-w-3xl space-y-5">
               <div>
@@ -636,21 +704,22 @@ export default function LeaveFlowApp() {
             </div>
           )}
 
-          {tab === 'approvals' && <ApprovalsView boot={boot} apps={apps} locale={locale} onRefresh={() => refresh(activeEmployeeId)} />}
-          {tab === 'cases' && <CaseFilesView boot={boot} apps={apps} locale={locale} />}
-          {tab === 'rtw' && <ReturnToWorkView boot={boot} apps={apps} locale={locale} onRefresh={() => refresh(activeEmployeeId)} />}
-          {tab === 'calendar' && <CalendarView boot={boot} apps={apps} locale={locale} />}
-          {tab === 'policies' && (
+          {tab === 'approvals' && <ApprovalsView boot={boot} apps={apps} locale={locale} onRefresh={refresh} />}
+          {tab === 'cases'     && <CaseFilesView boot={boot} apps={apps} locale={locale} />}
+          {tab === 'rtw'       && <ReturnToWorkView boot={boot} apps={apps} locale={locale} onRefresh={refresh} />}
+          {tab === 'calendar'  && <CalendarView boot={boot} apps={apps} locale={locale} />}
+          {tab === 'policies'  && (
             <div className="space-y-6">
-              <SettingsAndPoliciesView boot={boot} locale={locale} onRefresh={() => refresh(activeEmployeeId)} />
+              <SettingsAndPoliciesView boot={boot} locale={locale} onRefresh={refresh} />
               <PolicyTranslationReviewCard boot={boot} />
             </div>
           )}
-          {tab === 'people' && <PeopleAdminView boot={boot} locale={locale} onRefresh={() => refresh(activeEmployeeId)} />}
+          {tab === 'people'  && <PeopleAdminView boot={boot} locale={locale} onRefresh={refresh} />}
           {tab === 'reports' && <EnhancedReportsView boot={boot} locale={locale} />}
-          {tab === 'audit' && <AuditLogsView logs={auditLogs} locale={locale} allowed={hasPermission(boot.activeEmployee.role, 'audit:read')} />}
-          {tab === 'ai' && <EnhancedAiAssistantView boot={boot} locale={locale} />}
+          {tab === 'audit'   && <AuditLogsView logs={auditLogs} locale={locale} allowed={hasPermission(boot.activeEmployee.role, 'audit:read')} />}
+          {tab === 'ai'      && <EnhancedAiAssistantView boot={boot} locale={locale} />}
           {tab === 'platform' && <SuperAdminPlatformView />}
+
         </main>
       </div>
     </div>

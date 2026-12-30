@@ -35,6 +35,10 @@ import {
   TranslationReviewStatus,
   WorkforceForecast,
 } from '@leaveflow/shared';
+import { getSession, saveSession, clearSession, type Session } from './auth';
+
+export type { Session };
+export { saveSession, clearSession, getSession };
 
 export interface BalanceSummaryRow {
   categoryCode: LeaveCategoryCode;
@@ -65,6 +69,43 @@ export interface BootstrapPayload {
 }
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+
+/**
+ * Login: POST /auth/login, returns session on success.
+ */
+export async function loginWithCredentials(email: string, password: string): Promise<Session> {
+  const res = await fetch(`${API_BASE}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+    cache: 'no-store',
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error((body as { message?: string }).message || 'Login failed. Check your email and password.');
+  }
+  const session = (await res.json()) as Session;
+  saveSession(session);
+  return session;
+}
+
+/**
+ * Set or reset an employee password (admin action).
+ */
+export async function adminSetPassword(targetEmployeeId: string, newPassword: string): Promise<void> {
+  const session = getSession();
+  if (!session) throw new Error('Not authenticated.');
+  const res = await fetch(`${API_BASE}/auth/set-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.token}` },
+    body: JSON.stringify({ targetEmployeeId, newPassword }),
+    cache: 'no-store',
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error((body as { message?: string }).message || 'Failed to set password.');
+  }
+}
 
 // In-browser fallback state powered by the exact same @leaveflow/shared engine
 // so the app remains fully interactive even if only `apps/web` is started.
@@ -127,12 +168,16 @@ for (const app of fallbackState.applications) {
 
 async function tryFetch<T>(path: string, employeeId: string, options?: RequestInit): Promise<{ ok: true; data: T } | { ok: false }> {
   try {
+    const session = getSession();
+    const authHeaders: Record<string, string> = session
+      ? { Authorization: `Bearer ${session.token}` }
+      : { 'x-org-id': 'org-savannah-tech', 'x-employee-id': employeeId };
+
     const res = await fetch(`${API_BASE}${path}`, {
       ...options,
       headers: {
         'Content-Type': 'application/json',
-        'x-org-id': 'org-savannah-tech',
-        'x-employee-id': employeeId,
+        ...authHeaders,
         ...(options?.headers ?? {}),
       },
       cache: 'no-store',

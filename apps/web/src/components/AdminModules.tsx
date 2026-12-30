@@ -48,6 +48,7 @@ import {
   tStepLabel,
   tWorkflowName,
 } from '@/lib/i18n';
+import SetPasswordModal from './SetPasswordModal';
 
 export function MonthlyCalendarGrid({
   boot,
@@ -209,6 +210,9 @@ export function PeopleAdminView({
   const [adjReason, setAdjReason] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
 
+  // After employee creation, show the set-password modal with the default password
+  const [pwModal, setPwModal] = useState<{ id: string; name: string; defaultPw: string } | null>(null);
+
   async function submitNewEmployee(e: React.FormEvent) {
     e.preventDefault();
     const created = await createEmployeeRecord(boot.activeEmployee.id, {
@@ -221,13 +225,16 @@ export function PeopleAdminView({
       employmentStatus: status,
     });
     if (created) {
-      setNotice(`${created.firstName} ${created.lastName} (${created.employeeNumber})`);
       setFirstName('');
       setLastName('');
       setEmail('');
       setPositionTitle('');
       setShowAdd(false);
       await onRefresh();
+      // Show modal with the auto-generated password so admin can share it
+      const defaultPw = (created as unknown as { initialPassword?: string }).initialPassword
+        ?? `${created.firstName.toLowerCase()}123`;
+      setPwModal({ id: created.id, name: `${created.firstName} ${created.lastName}`, defaultPw });
     }
   }
 
@@ -283,6 +290,16 @@ export function PeopleAdminView({
 
   return (
     <div className="space-y-5">
+      {/* Set-password modal shown after creating an employee */}
+      {pwModal && (
+        <SetPasswordModal
+          employeeId={pwModal.id}
+          employeeName={pwModal.name}
+          defaultPassword={pwModal.defaultPw}
+          onClose={() => { setPwModal(null); setNotice(pwModal.name); }}
+        />
+      )}
+
       {notice && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-800">
           ✓ {t.common.saved} {notice}

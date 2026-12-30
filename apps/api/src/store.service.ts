@@ -62,6 +62,9 @@ export class LeaveFlowStoreService {
   private readonly notifications: NotificationItem[] = structuredClone(SEED_NOTIFICATIONS);
   private readonly auditLogs: AuditLogEntry[] = structuredClone(SEED_AUDIT_LOGS);
   private readonly policyTranslations: Map<string, PolicyTranslationRecord[]> = new Map();
+  // employeeId -> bcrypt hash. Populated by AuthService.setPassword().
+  // Demo seeds are set lazily by seedDemoPasswords() so the API starts without bcrypt at import time.
+  private readonly passwordHashes: Map<string, string> = new Map();
   private appSequence = 59;
 
   constructor(
@@ -1424,6 +1427,32 @@ export class LeaveFlowStoreService {
 
     return { organization: org, owner };
   }
+
+  // ---------------------------------------------------------------------------
+  // Auth helpers
+  // ---------------------------------------------------------------------------
+
+  findEmployeeByEmail(email: string): { employee: Employee | undefined; org: Organization | undefined } {
+    const employee = this.employees.find((e) => e.email.toLowerCase() === email.toLowerCase());
+    if (!employee) return { employee: undefined, org: undefined };
+    const org = this.organizations.find((o) => o.id === employee.organizationId);
+    return { employee, org };
+  }
+
+  findEmployeeById(orgId: string, employeeId: string): { employee: Employee | undefined } {
+    const employee = this.employees.find((e) => e.organizationId === orgId && e.id === employeeId);
+    return { employee };
+  }
+
+  getPasswordHash(employeeId: string): string | undefined {
+    return this.passwordHashes.get(employeeId);
+  }
+
+  setPasswordHash(employeeId: string, hash: string): void {
+    this.passwordHashes.set(employeeId, hash);
+  }
+
+  // ---------------------------------------------------------------------------
 
   private findApproverForRole(orgId: string, employee: Employee, role: UserRole): Employee {
     if (role === 'LINE_MANAGER' && employee.managerId) {
