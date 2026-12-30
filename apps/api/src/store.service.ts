@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+﻿import { Injectable, BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import {
   ApprovalStepInstance,
   ApprovalWorkflow,
@@ -1352,7 +1352,7 @@ export class LeaveFlowStoreService {
       branding: {
         primaryColor: '#0F6B5C',
         secondaryColor: '#D97706',
-        letterheadTitle: `${payload.name.trim().toUpperCase()} — PEOPLE & CULTURE`,
+        letterheadTitle: `${payload.name.trim().toUpperCase()} - PEOPLE & CULTURE`,
         address: payload.countryCode === 'KE' ? 'Nairobi, Kenya' : 'Global Headquarters',
         contactEmail: payload.ownerEmail.trim().toLowerCase(),
         referencePrefix: `${prefix}-LV`,

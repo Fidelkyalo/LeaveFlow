@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+﻿import { Injectable } from '@nestjs/common';
 import { hasPermission, LEAVE_CATEGORY_LABELS, LeaveCategoryCode } from '@leaveflow/shared';
 import { LeaveFlowStoreService, RequestActor } from './store.service';
 
@@ -127,7 +127,7 @@ export class AiAssistantService {
         `Overall Staffing Risk Level: ${forecast.riskLevel}.`,
         forecast.summary,
         ...forecast.peakOverlapAlerts.map(
-          (a) => `• ${a.departmentName}: ${a.upcomingAbsentCount}/${a.headcount} (${a.projectedAbsencePct}%) — ${a.recommendation}`,
+          (a) => `• ${a.departmentName}: ${a.upcomingAbsentCount}/${a.headcount} (${a.projectedAbsencePct}%) - ${a.recommendation}`,
         ),
         ...forecast.approvalBottlenecks.map(
           (b) => `• Bottleneck: ${b.approverName} has ${b.pendingCount} pending review(s) (oldest: ${b.oldestPendingHours}h).`,
@@ -156,10 +156,10 @@ export class AiAssistantService {
       const orgName = org?.name ?? 'Organization';
       const draft =
         docType === 'EXEC_REPORT' && summary
-          ? `EXECUTIVE LEAVE BRIEF — ${orgName}\nPrepared on: ${new Date().toISOString().slice(0, 10)}\n\n• Active Workforce: ${summary.totalEmployees} employees (${summary.activeOnLeaveToday} on leave today)\n• Pending Approvals: ${summary.pendingApplications} request(s)\n• Avg Approval Turnaround: ${summary.avgApprovalTurnaroundHours} hour(s)\n• Approved Leave Days YTD: ${summary.totalApprovedDaysYtd} day(s)\n• Outstanding RTW Confirmations: ${summary.overdueRtwCount}\n\nNote: You've got to rest — consistent rest scheduling reduces burnout and unplanned absenteeism.`
+          ? `EXECUTIVE LEAVE BRIEF - ${orgName}\nPrepared on: ${new Date().toISOString().slice(0, 10)}\n\n• Active Workforce: ${summary.totalEmployees} employees (${summary.activeOnLeaveToday} on leave today)\n• Pending Approvals: ${summary.pendingApplications} request(s)\n• Avg Approval Turnaround: ${summary.avgApprovalTurnaroundHours} hour(s)\n• Approved Leave Days YTD: ${summary.totalApprovedDaysYtd} day(s)\n• Outstanding RTW Confirmations: ${summary.overdueRtwCount}\n\nNote: You've got to rest - consistent rest scheduling reduces burnout and unplanned absenteeism.`
           : docType === 'MEMO'
-            ? `MEMORANDUM — ${orgName}\nSubject: Reminder — ${LEAVE_CATEGORY_LABELS[policy.categoryCode]} Planning & Notice\nDate: ${new Date().toISOString().slice(0, 10)}\n\nDear Team,\n\nPlease plan your upcoming ${policy.name} applications in LeaveFlow at least ${policy.minNoticeDays} day(s) in advance. Up to ${policy.maxCarryForwardDays} unused day(s) may carry forward per policy.\n\nRemember: You've got to rest!\n\nPeople & Culture`
-            : `POLICY DRAFT — ${policy.name} (${orgName})\nStatus: DRAFT (Requires authorized HR review before publication)\n\n1. Overview: ${policy.description}\n2. Entitlement: ${policy.annualEntitlementDays} day(s) (${policy.accrualMethod.toLowerCase()} accrual).\n3. Probation: ${policy.allowedDuringProbation ? 'Eligible during probation' : 'Not eligible during probation'}.\n4. Notice & Carry-Forward: ${policy.minNoticeDays} day(s) minimum notice; max carry-forward ${policy.maxCarryForwardDays} day(s).\n5. Documentation: ${policy.requiresSupportingDocument ? policy.documentDescription || 'Supporting document required.' : policy.documentRequiredAfterDays ? `Required after ${policy.documentRequiredAfterDays} consecutive day(s).` : 'Optional unless requested.'}\n6. Return-to-Work: ${policy.rtwRequired ? 'Mandatory confirmation and HR verification.' : 'Not mandatory.'}`;
+            ? `MEMORANDUM - ${orgName}\nSubject: Reminder - ${LEAVE_CATEGORY_LABELS[policy.categoryCode]} Planning & Notice\nDate: ${new Date().toISOString().slice(0, 10)}\n\nDear Team,\n\nPlease plan your upcoming ${policy.name} applications in LeaveFlow at least ${policy.minNoticeDays} day(s) in advance. Up to ${policy.maxCarryForwardDays} unused day(s) may carry forward per policy.\n\nRemember: You've got to rest!\n\nPeople & Culture`
+            : `POLICY DRAFT - ${policy.name} (${orgName})\nStatus: DRAFT (Requires authorized HR review before publication)\n\n1. Overview: ${policy.description}\n2. Entitlement: ${policy.annualEntitlementDays} day(s) (${policy.accrualMethod.toLowerCase()} accrual).\n3. Probation: ${policy.allowedDuringProbation ? 'Eligible during probation' : 'Not eligible during probation'}.\n4. Notice & Carry-Forward: ${policy.minNoticeDays} day(s) minimum notice; max carry-forward ${policy.maxCarryForwardDays} day(s).\n5. Documentation: ${policy.requiresSupportingDocument ? policy.documentDescription || 'Supporting document required.' : policy.documentRequiredAfterDays ? `Required after ${policy.documentRequiredAfterDays} consecutive day(s).` : 'Optional unless requested.'}\n6. Return-to-Work: ${policy.rtwRequired ? 'Mandatory confirmation and HR verification.' : 'Not mandatory.'}`;
 
       const polished = await this.tryOpenAiPolish({
         systemContext: draft,
@@ -169,7 +169,7 @@ export class AiAssistantService {
       return {
         mode: payload.mode,
         provider: polished.provider,
-        disclaimer: 'DRAFT ONLY — Official organizational policies and correspondence require authorized human review before becoming authoritative.',
+        disclaimer: 'DRAFT ONLY - Official organizational policies and correspondence require authorized human review before becoming authoritative.',
         answer: polished.answer,
         citations: [`Policy: ${policy.name}`, 'Drafting Template Engine'],
       };
@@ -249,7 +249,7 @@ export class AiAssistantService {
     }
 
     const annual = balances.find((b) => b.categoryCode === 'ANNUAL');
-    const defaultAnswer = `I can help interpret any of your organization's 12 leave categories (Annual, Sick, Maternity, Paternity, Compassionate, Bereavement, Unpaid, Study, Emergency, Marriage, Adoption, TOIL). As a quick note, you currently have ${annual?.availableDays ?? 0} available Annual Leave day(s) remaining—remember, you've got to rest! Try asking about carry-forward rules, sick leave medical certificates, or probation eligibility.`;
+    const defaultAnswer = `I can help interpret any of your organization's 12 leave categories (Annual, Sick, Maternity, Paternity, Compassionate, Bereavement, Unpaid, Study, Emergency, Marriage, Adoption, TOIL). As a quick note, you currently have ${annual?.availableDays ?? 0} available Annual Leave day(s) remaining-remember, you've got to rest! Try asking about carry-forward rules, sick leave medical certificates, or probation eligibility.`;
     const polished = await this.tryOpenAiPolish({
       systemContext: JSON.stringify({ availableAnnualDays: annual?.availableDays ?? 0, policyCount: policies.length }),
       userPrompt: payload.prompt,

@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useEffect, useState } from 'react';
 import {
@@ -109,7 +109,7 @@ export function ApprovalsView({
         </div>
         {!canApprove && (
           <span className="badge bg-amber-50 text-amber-800 border border-amber-200">
-            <AlertCircle className="h-3.5 w-3.5" /> {t.common.readOnly} ({tRole(locale, boot.activeEmployee.role)}) — {t.approvals.readOnlyHint}
+            <AlertCircle className="h-3.5 w-3.5" /> {t.common.readOnly} ({tRole(locale, boot.activeEmployee.role)}) - {t.approvals.readOnlyHint}
           </span>
         )}
       </div>
@@ -328,7 +328,7 @@ export function CaseFilesView({
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <span className="text-xs font-bold uppercase tracking-wider text-brand-600">{t.cases.permanentLabel}</span>
-                  <h3 className="text-lg font-bold text-slate-900">{selected.referenceNumber} — {tCategoryName(locale, selected.categoryCode)}</h3>
+                  <h3 className="text-lg font-bold text-slate-900">{selected.referenceNumber} - {tCategoryName(locale, selected.categoryCode)}</h3>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button className="btn-secondary" onClick={exportCaseJson}>

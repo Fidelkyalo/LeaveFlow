@@ -1,4 +1,4 @@
-# LeaveFlow Next.js Web App — Production Multi-Stage Dockerfile
+﻿# LeaveFlow Next.js Web App - Production Multi-Stage Dockerfile
 FROM node:22-alpine AS builder
 WORKDIR /app
 

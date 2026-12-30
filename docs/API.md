@@ -1,4 +1,4 @@
-# LeaveFlow — REST API Reference (`/api/v1`)
+﻿# LeaveFlow - REST API Reference (`/api/v1`)
 
 Base URL (local dev): `http://localhost:4000/api/v1`
 

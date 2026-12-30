@@ -1,4 +1,4 @@
-// LeaveFlow — Prisma Schema (Supabase PostgreSQL)
+﻿// LeaveFlow - Prisma Schema (Supabase PostgreSQL)
 // Supports both Multi-Tenant SaaS Edition and Dedicated Company Edition.
 // Tenant isolation is additionally enforced in PostgreSQL via Row Level Security (see supabase/migrations/).
 

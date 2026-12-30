@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -439,7 +439,7 @@ export default function LeaveFlowApp() {
                         <div key={app.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-borderSoft p-3.5 hover:bg-canvas/60">
                           <div>
                             <p className="text-sm font-semibold text-slate-800">
-                              {emp ? `${emp.firstName} ${emp.lastName}` : app.employeeId} — {tCategoryName(locale, app.categoryCode)}
+                              {emp ? `${emp.firstName} ${emp.lastName}` : app.employeeId} - {tCategoryName(locale, app.categoryCode)}
                             </p>
                             <p className="text-xs text-slate-500">{app.referenceNumber} &bull; {app.startDate} → {app.endDate} ({app.workingDays} {t.common.workingDays.toLowerCase()})</p>
                           </div>
@@ -608,7 +608,7 @@ export default function LeaveFlowApp() {
                     <label className="block text-xs font-semibold text-slate-600 mb-1">{t.apply.handoverLabel}</label>
                     <select className="input-field" value={applyHandover} onChange={(e) => setApplyHandover(e.target.value)}>
                       {boot.employees.filter((e) => e.id !== activeEmployeeId).map((e) => (
-                        <option key={e.id} value={e.id}>{e.firstName} {e.lastName} — {e.positionTitle}</option>
+                        <option key={e.id} value={e.id}>{e.firstName} {e.lastName} - {e.positionTitle}</option>
                       ))}
                     </select>
                   </div>

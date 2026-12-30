@@ -1,4 +1,4 @@
-import { LanguageMetadata, LeaveCategoryCode, Permission, UserRole } from './types.js';
+﻿import { LanguageMetadata, LeaveCategoryCode, Permission, UserRole } from './types.js';
 
 export const APP_NAME = 'LeaveFlow';
 export const APP_TAGLINE_TEMPLATE = "You've got to rest, {name}.";
@@ -257,7 +257,7 @@ export function hasPermission(role: UserRole, permission: Permission): boolean {
 }
 
 /**
- * All 21 languages specified in the LeaveFlow global strategy — now active with UI dictionaries and RTL support.
+ * All 21 languages specified in the LeaveFlow global strategy - now active with UI dictionaries and RTL support.
  */
 export const SUPPORTED_LANGUAGES: LanguageMetadata[] = [
   { code: 'en', name: 'English', nativeName: 'English', dir: 'ltr', tier: 'READY' },

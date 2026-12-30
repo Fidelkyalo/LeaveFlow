@@ -1,4 +1,4 @@
-# LeaveFlow — Local & Dedicated Company Edition Infrastructure
+﻿# LeaveFlow - Local & Dedicated Company Edition Infrastructure
 # Provides PostgreSQL 16 (Supabase-compatible) + Redis 7 (BullMQ queues)
 services:
   postgres:

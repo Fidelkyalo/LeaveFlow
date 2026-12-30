@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useMemo, useState } from 'react';
 import {
@@ -166,7 +166,7 @@ export function MonthlyCalendarGrid({
                     key={app.id}
                     className="truncate rounded px-1 py-0.5 font-medium text-white"
                     style={{ backgroundColor: pol?.colorToken ?? '#0F6B5C' }}
-                    title={`${emp?.firstName ?? ''} — ${tCategoryName(locale, app.categoryCode)}`}
+                    title={`${emp?.firstName ?? ''} - ${tCategoryName(locale, app.categoryCode)}`}
                   >
                     {emp?.firstName ?? app.employeeId}
                   </div>

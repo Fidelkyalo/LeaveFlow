@@ -1,4 +1,4 @@
-# LeaveFlow — Technical Architecture
+﻿# LeaveFlow - Technical Architecture
 
 ## Design Principles
 

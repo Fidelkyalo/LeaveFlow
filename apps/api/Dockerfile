@@ -1,4 +1,4 @@
-# LeaveFlow NestJS API — Production Multi-Stage Dockerfile
+﻿# LeaveFlow NestJS API - Production Multi-Stage Dockerfile
 FROM node:22-alpine AS builder
 WORKDIR /app
 

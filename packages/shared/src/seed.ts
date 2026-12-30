@@ -1,4 +1,4 @@
-import {
+﻿import {
   ApprovalWorkflow,
   AuditLogEntry,
   Department,
@@ -39,7 +39,7 @@ export const SEED_ORGANIZATIONS: Organization[] = [
     branding: {
       primaryColor: '#0F6B5C',
       secondaryColor: '#D97706',
-      letterheadTitle: 'SAVANNAH DIGITAL LIMITED — PEOPLE & CULTURE',
+      letterheadTitle: 'SAVANNAH DIGITAL LIMITED - PEOPLE & CULTURE',
       address: '14th Floor, Delta Corner Annex, Westlands, Nairobi, Kenya',
       contactEmail: 'hr@savannahdigital.co.ke',
       referencePrefix: 'SDL-LV',

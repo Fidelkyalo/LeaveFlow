@@ -1,8 +1,8 @@
-import type { Metadata, Viewport } from 'next';
+﻿import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: "LeaveFlow — You've got to rest.",
+  title: "LeaveFlow - You've got to rest.",
   description:
     'Intelligent multi-tenant HRMS and Leave Management Platform with configurable workflows, eligibility checking, permanent case files, and multilingual support.',
   manifest: '/manifest.json',

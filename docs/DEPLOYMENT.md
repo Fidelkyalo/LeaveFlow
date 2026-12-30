@@ -1,4 +1,4 @@
-# LeaveFlow — Deployment Guide
+﻿# LeaveFlow - Deployment Guide
 
 ## 1. Multi-Tenant SaaS Edition
 
@@ -15,7 +15,7 @@ Recommended production topology:
   - `DATABASE_URL` and `DIRECT_URL`
   - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
   - `REDIS_URL` (for BullMQ notifications and SLA escalation queues)
-  - `OPENAI_API_KEY` (optional — activates live LLM phrasing on top of grounded policy output)
+  - `OPENAI_API_KEY` (optional - activates live LLM phrasing on top of grounded policy output)
 
 ## 2. Dedicated Company Edition
 

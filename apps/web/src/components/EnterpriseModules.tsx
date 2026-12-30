@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useEffect, useState } from 'react';
 import {
@@ -412,7 +412,7 @@ export function PolicyTranslationReviewCard({ boot }: { boot: BootstrapPayload }
         {records.map((r) => (
           <div key={r.locale} className="rounded-xl border border-borderSoft bg-canvas p-3 flex items-center justify-between gap-2">
             <div>
-              <p className="font-bold text-slate-800">{r.locale.toUpperCase()} — {r.title}</p>
+              <p className="font-bold text-slate-800">{r.locale.toUpperCase()} - {r.title}</p>
               <p className="text-slate-500">{r.summary}</p>
               {r.reviewedBy && <p className="text-[10px] text-slate-400 mt-0.5">Reviewed by {r.reviewedBy}</p>}
             </div>

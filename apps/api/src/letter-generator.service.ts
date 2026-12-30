@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+﻿import { Injectable } from '@nestjs/common';
 import {
   Department,
   Employee,
@@ -49,7 +49,7 @@ export class LetterGeneratorService {
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>${escapeHtml(application.referenceNumber)} — ${escapeHtml(heading)}</title>
+  <title>${escapeHtml(application.referenceNumber)} - ${escapeHtml(heading)}</title>
   <style>
     body { font-family: Georgia, "Times New Roman", serif; color: #1f2937; margin: 0; padding: 36px; background: #fff; line-height: 1.6; }
     .letterhead { border-bottom: 3px solid ${escapeHtml(accent)}; padding-bottom: 16px; margin-bottom: 24px; }

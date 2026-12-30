@@ -1,8 +1,8 @@
-{
+﻿{
   "name": "leaveflow",
   "version": "0.1.0",
   "private": true,
-  "description": "LeaveFlow — Multi-tenant HRMS & Leave Management Platform. You've got to rest, {Employee's Name}.",
+  "description": "LeaveFlow - Multi-tenant HRMS & Leave Management Platform. You've got to rest, {Employee's Name}.",
   "workspaces": [
     "packages/*",
     "apps/*"

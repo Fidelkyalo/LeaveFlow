@@ -1,4 +1,4 @@
-import { LeaveCategoryCode, UserRole } from '@leaveflow/shared';
+﻿import { LeaveCategoryCode, UserRole } from '@leaveflow/shared';
 import { EXTRA_LOCALE_PACKS } from './locale-pack';
 
 export type SupportedActiveLocale = 'en' | 'sw' | 'fr' | 'ar';
@@ -511,7 +511,7 @@ const EN: UiTranslations = {
   },
   ai: {
     title: 'LeaveFlow AI Assistant',
-    subtitle: 'Strictly assistive — grounded in your policy engine. Never replaces human approvers.',
+    subtitle: 'Strictly assistive - grounded in your policy engine. Never replaces human approvers.',
     modePolicy: 'Policy Assistant',
     modeSimulator: 'Application Simulator',
     modeHr: 'HR Intelligence',
@@ -856,7 +856,7 @@ const SW: UiTranslations = {
   },
   ai: {
     title: 'Msaidizi wa AI wa LeaveFlow',
-    subtitle: 'Ni msaidizi pekee — hutegemea injini ya sera. Hachukui nafasi ya waidhinishaji.',
+    subtitle: 'Ni msaidizi pekee - hutegemea injini ya sera. Hachukui nafasi ya waidhinishaji.',
     modePolicy: 'Msaidizi wa Sera',
     modeSimulator: 'Kifani cha Ombi',
     modeHr: 'Uchambuzi wa HR',
@@ -1201,7 +1201,7 @@ const FR: UiTranslations = {
   },
   ai: {
     title: 'Assistant IA LeaveFlow',
-    subtitle: 'Strictement consultatif — fondé sur le moteur de règles. Ne remplace jamais les approbateurs humains.',
+    subtitle: 'Strictement consultatif - fondé sur le moteur de règles. Ne remplace jamais les approbateurs humains.',
     modePolicy: 'Assistant Politiques',
     modeSimulator: 'Simulateur de demande',
     modeHr: 'Intelligence RH',
@@ -1546,7 +1546,7 @@ const AR: UiTranslations = {
   },
   ai: {
     title: 'مساعد LeaveFlow الذكي',
-    subtitle: 'طبقة مساعدة فقط — مستندة إلى محرك السياسات ولا تستبدل أصحاب القرار.',
+    subtitle: 'طبقة مساعدة فقط - مستندة إلى محرك السياسات ولا تستبدل أصحاب القرار.',
     modePolicy: 'مساعد السياسات',
     modeSimulator: 'محاكي الطلبات',
     modeHr: 'ذكاء الموارد البشرية',
@@ -1759,7 +1759,7 @@ export function buildLocalizedLetterHtml(params: {
     <tr><th>${t.cases.letterPeriod}</th><td>${params.startDate} → ${params.endDate}</td></tr>
     <tr><th>${t.cases.letterDays}</th><td>${params.workingDays} ${t.common.days}</td></tr>
     ${isApproval ? `<tr><th>${t.cases.letterReturn}</th><td><strong>${params.expectedReturnDate}</strong></td></tr>` : ''}
-    <tr><th>${t.cases.letterNotes}</th><td>${params.reasonOrNotes || '—'}</td></tr>
+    <tr><th>${t.cases.letterNotes}</th><td>${params.reasonOrNotes || '-'}</td></tr>
   </table>
   <p>${isApproval ? t.cases.letterClosingApproval : t.cases.letterClosingRejection}</p>
   <p style="margin-top:26px;">${t.cases.letterSincerely}<br/><strong>${params.signatoryName}</strong><br/>${params.signatoryTitle}</p>

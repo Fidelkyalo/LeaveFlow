@@ -1,5 +1,5 @@
--- =============================================================================
--- LeaveFlow — Supabase PostgreSQL Row Level Security (RLS) & Privacy Policies
+﻿-- =============================================================================
+-- LeaveFlow - Supabase PostgreSQL Row Level Security (RLS) & Privacy Policies
 -- Aligned with multi-tenant isolation & Kenya Data Protection Act, 2019
 -- =============================================================================
 

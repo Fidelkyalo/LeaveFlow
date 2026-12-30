@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import {
   ApprovalWorkflow,
@@ -548,7 +548,7 @@ export async function askAiAssistant(
       return {
         provider: 'deterministic-grounded',
         disclaimer: 'Forecast derived deterministically from approved/pending LeaveFlow schedules.',
-        answer: `Risk Level: ${f.riskLevel}. ${f.summary}\n\n${f.peakOverlapAlerts.map((a) => `• ${a.departmentName}: ${a.projectedAbsencePct}% — ${a.recommendation}`).join('\n')}`,
+        answer: `Risk Level: ${f.riskLevel}. ${f.summary}\n\n${f.peakOverlapAlerts.map((a) => `• ${a.departmentName}: ${a.projectedAbsencePct}% - ${a.recommendation}`).join('\n')}`,
         citations: ['WorkforceForecast Engine', 'Approval SLA Queue'],
         forecast: f,
       };
@@ -564,8 +564,8 @@ export async function askAiAssistant(
     const p = fallbackState.policies.find((x) => x.categoryCode === payload.categoryCode) ?? fallbackState.policies[0];
     return {
       provider: 'deterministic-grounded',
-      disclaimer: 'DRAFT ONLY — Requires authorized human HR review before publication.',
-      answer: `POLICY DRAFT — ${p.name}\n\n1. ${p.description}\n2. Entitlement: ${p.annualEntitlementDays} day(s) | Notice: ${p.minNoticeDays} day(s) | Carry-forward max: ${p.maxCarryForwardDays} day(s).\n3. Remember: You've got to rest!`,
+      disclaimer: 'DRAFT ONLY - Requires authorized human HR review before publication.',
+      answer: `POLICY DRAFT - ${p.name}\n\n1. ${p.description}\n2. Entitlement: ${p.annualEntitlementDays} day(s) | Notice: ${p.minNoticeDays} day(s) | Carry-forward max: ${p.maxCarryForwardDays} day(s).\n3. Remember: You've got to rest!`,
       citations: [`Policy: ${p.name}`],
     };
   }
@@ -866,7 +866,7 @@ export async function onboardTenant(payload: {
     branding: {
       primaryColor: '#0F6B5C',
       secondaryColor: '#D97706',
-      letterheadTitle: `${payload.name.toUpperCase()} — PEOPLE & CULTURE`,
+      letterheadTitle: `${payload.name.toUpperCase()} - PEOPLE & CULTURE`,
       address: 'Global Headquarters',
       contactEmail: payload.ownerEmail,
       referencePrefix: 'ORG-LV',

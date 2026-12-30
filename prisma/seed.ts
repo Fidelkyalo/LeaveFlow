@@ -1,5 +1,5 @@
-/**
- * LeaveFlow — Production Prisma Database Seed Script
+﻿/**
+ * LeaveFlow - Production Prisma Database Seed Script
  * Run with: npx ts-node prisma/seed.ts (after configuring DATABASE_URL & running `npx prisma db push`)
  */
 import { PrismaClient } from '@prisma/client';
